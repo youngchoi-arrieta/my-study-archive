@@ -4,92 +4,81 @@ import Link from 'next/link'
 import TodayBoard from './_components/TodayBoard'
 import ShelfBlock from './_components/ShelfBlock'
 
-// 홈 = 오늘 + 서가 + 상시 띠 + 문 3개 + 개인 영역
+// 홈 = 중앙사령탑
 // -------------------------------------------------------------------
-// 2026-10 재편: 중심을 시험 공부에서 「서가」로 옮겼다.
-// 생각은 클로드와 대화하며 정리하고, 결과 PDF 를 서가에 꽂는다.
+// 2026-11-28 재편: 지금 실제로 쓰는 것 기준 4구역 + 보관함.
 //
-//   오늘     → 한 줄 입력 · 기록함 · 다가오는 마감 · 안 끝난 지시
-//   서가     → 최근 노트 + 태그 바로가기  (/notes)
-//   병기고   → MIL·SIL Lab 기체 보관 · 소화 · 출고 (/armory)  — 2026-11
-//
-// 3축(채용·자격증·포트폴리오)으로 정리한다. 시험 나열은 홈에서
-// 걷어내 「자격증」문 안으로 접어넣었다. 우선순위·마감처럼 어느 축에도
-// 속하지 않지만 상시로 봐야 하는 것은 맨 위 띠 하나로 뽑았다.
-//
-//   상시 띠  → 주요 일정 & 우선순위 (마감 간트 + 우선순위 보드)
-//   문 3개   → 채용 / 자격증 / 포트폴리오
-//   개인     → Familia / Life Ops (맨 아래 작게)
-//
-// 안 쓰는 것(공기업 허브·경력 스킬트리·전기직 지도)은 홈에서 내렸다.
-// 라우트와 데이터는 그대로 살아 있어 필요할 때 직접 열거나 되살릴 수 있다.
+//   오늘 · 서가 · 일정 띠   → 매일 여는 것 (그대로)
+//   🏢 일     병기고 · 회사생활 · 서가
+//   🧭 해자   연구 · 찬란한 무용함 · 레퍼런스  (회사 밖 학회·논문 축 — 앞으로 커질 곳)
+//   📝 시험   자격증 · 덴켄 · 교재 · JLPT · 플래시카드  (최소 유지)
+//   🌱 생활   Life Ops · Familia
+//   🗄 보관함 끝났거나 멈춘 것 (/archive). 코드는 app/(archive)/ 로 옮겼지만 주소는 그대로.
 
-interface Gate {
-  href: string
-  emoji: string
-  title: string
-  desc: string
-  color: string
-  items: string[]
-}
+interface Item { href: string; emoji: string; label: string; desc?: string }
+interface Zone { key: string; emoji: string; title: string; desc: string; color: string; items: Item[] }
 
-const GATES: Gate[] = [
+const ZONES: Zone[] = [
   {
-    href: '/jobs',
-    emoji: '💼',
-    title: '채용 & 이직',
-    desc: '취업 확정 이후 — 유지 · 미래 서랍',
-    color: '#5DCAA5',
-    items: ['칸반 (공기업·사기업 전부)', '마감 타임라인', '면접 · 이직 대비'],
+    key: 'work', emoji: '🏢', title: '일', desc: '지금 가장 깊게 들어가 있는 곳', color: '#5DCAA5',
+    items: [
+      { href: '/armory', emoji: '🛡', label: '병기고', desc: 'MIL·SIL 기체 · 스킬트리 · 출고' },
+      { href: '/dashboard/company', emoji: '🏢', label: '회사생활', desc: '원칙 리마인더 · 위생 체크 · 저녁 삼분법' },
+      { href: '/notes', emoji: '📚', label: '서가', desc: '클로드와 정리한 PDF 노트' },
+    ],
   },
   {
-    href: '/dashboard/certs',
-    emoji: '📚',
-    title: '자격증',
-    desc: '진행 · 예정 · 취득으로 상태 관리',
-    color: '#85B7EB',
-    items: ['진행 중 · 예정 · 취득', '기출 · 오답 · 채점', '해낸 것들'],
+    key: 'moat', emoji: '🧭', title: '해자', desc: '회사 밖에서도 남는 것 — 학회 · 논문 · 작품', color: '#F0997B',
+    items: [
+      { href: '/dashboard/research', emoji: '🔬', label: '심화 연구', desc: '연구 문제 트랙' },
+      { href: '/portfolio', emoji: '🌀', label: '찬란한 무용함', desc: '호기심으로 만든 것들' },
+      { href: '/library', emoji: '📖', label: '레퍼런스 라이브러리', desc: '주제별 PDF · 드라이브 자료' },
+    ],
   },
   {
-    href: '/dashboard/portfolio',
-    emoji: '🌀',
-    title: '포트폴리오',
-    desc: '앞으로 커질 축',
-    color: '#F0997B',
-    items: ['찬란한 무용함', '레퍼런스 라이브러리'],
+    key: 'exam', emoji: '📝', title: '시험', desc: '남은 것만 최소로', color: '#85B7EB',
+    items: [
+      { href: '/dashboard/certs', emoji: '📚', label: '자격증', desc: '진행 · 예정 · 취득' },
+      { href: '/dashboard/denken', emoji: '⚡', label: '電験三種' },
+      { href: '/dashboard/textbook', emoji: '📘', label: 'N제 교재' },
+      { href: '/dashboard/jlpt-n4', emoji: '🇯🇵', label: 'JLPT' },
+      { href: '/flashcard', emoji: '🗂', label: '플래시카드' },
+    ],
+  },
+  {
+    key: 'life', emoji: '🌱', title: '생활', desc: '축 밖, 그래도 매일', color: '#A78BFA',
+    items: [
+      { href: '/lifeops', emoji: '🌱', label: 'Life Ops' },
+      { href: '/familia', emoji: '❤️', label: 'Familia Choi · Arrieta' },
+    ],
   },
 ]
 
-function GateCard({ g }: { g: Gate }) {
+function ZoneCard({ z }: { z: Zone }) {
   return (
-    <Link href={g.href}
-      className="bg-gray-900 hover:bg-gray-800 rounded-2xl p-6 transition flex flex-col h-full group">
-      <div className="flex items-center gap-3 mb-3">
-        <span className="text-3xl">{g.emoji}</span>
+    <section className="bg-gray-900 rounded-2xl p-5 border-t-4 flex flex-col gap-3" style={{ borderTopColor: z.color }}>
+      <div className="flex items-center gap-3">
+        <span className="text-3xl">{z.emoji}</span>
         <div>
-          <h2 className="text-lg font-bold leading-tight" style={{ color: g.color }}>{g.title}</h2>
-          <p className="text-[11px] text-gray-500 leading-snug">{g.desc}</p>
+          <h2 className="text-lg font-bold leading-tight" style={{ color: z.color }}>{z.title}</h2>
+          <p className="text-[11px] text-gray-500 leading-snug">{z.desc}</p>
         </div>
       </div>
-      <ul className="space-y-1 mt-1 flex-1">
-        {g.items.map(it => (
-          <li key={it} className="text-xs text-gray-400 flex items-center gap-1.5">
-            <span className="text-gray-700">·</span>{it}
+      <ul className="space-y-1">
+        {z.items.map(it => (
+          <li key={it.href}>
+            <Link href={it.href} className="flex items-center gap-2.5 rounded-xl px-3 py-2 hover:bg-gray-800 transition group">
+              <span className="text-base shrink-0">{it.emoji}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm text-gray-200 group-hover:text-white">{it.label}</span>
+                {it.desc && <span className="block text-[11px] text-gray-500 truncate">{it.desc}</span>}
+              </span>
+              <span className="text-gray-700 group-hover:text-gray-400 text-sm">→</span>
+            </Link>
           </li>
         ))}
       </ul>
-      <span className="text-gray-700 group-hover:text-gray-400 transition text-sm mt-3 self-end">→</span>
-    </Link>
-  )
-}
-
-function MiniLink({ href, emoji, label }: { href: string; emoji: string; label: string }) {
-  return (
-    <Link href={href}
-      className="flex items-center gap-2 bg-gray-900/50 hover:bg-gray-800 rounded-xl px-3 py-2.5 transition">
-      <span className="text-base shrink-0">{emoji}</span>
-      <span className="text-xs text-gray-400 truncate">{label}</span>
-    </Link>
+    </section>
   )
 }
 
@@ -101,7 +90,7 @@ export default function Home() {
         {/* 헤더 */}
         <div className="mb-8">
           <h1 className="text-4xl font-bold mb-1">⚡ 나의 전기공학 도장</h1>
-          <p className="text-gray-500">電気工学 · 수학 · 물리 학습 아카이브</p>
+          <p className="text-gray-500">중앙사령탑 — 일 · 해자 · 시험 · 생활</p>
         </div>
 
         {/* 오늘 — 기록함 · 다가오는 마감 · 안 끝난 지시 */}
@@ -110,54 +99,31 @@ export default function Home() {
         {/* 서가 — 클로드와 정리한 PDF 노트 */}
         <ShelfBlock />
 
-        {/* 상시 띠 — 어느 축에도 안 속하지만 항상 봐야 하는 것 (매일 여는 것) */}
-        <div className="space-y-2 mb-10">
-          <Link href="/dashboard/timeline"
-            className="block bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 rounded-2xl px-5 py-4 transition">
-            <div className="flex items-center gap-3">
-              <span className="text-2xl">🗓</span>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-bold text-amber-300 leading-tight">주요 일정 &amp; 우선순위</p>
-                <p className="text-[11px] text-amber-200/60 leading-snug">마감 타임라인(간트) · 3층 우선순위 보드 — 항상 체크</p>
-              </div>
-              <span className="text-amber-500/50 text-sm shrink-0">→</span>
+        {/* 상시 띠 — 마감 · 우선순위 (학회 마감도 여기에) */}
+        <Link href="/dashboard/timeline"
+          className="block mb-8 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 rounded-2xl px-5 py-4 transition">
+          <div className="flex items-center gap-3">
+            <span className="text-2xl">🗓</span>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold text-amber-300 leading-tight">주요 일정 &amp; 우선순위</p>
+              <p className="text-[11px] text-amber-200/60 leading-snug">마감 타임라인(간트) · 3층 우선순위 보드 — 항상 체크</p>
             </div>
-          </Link>
-          <Link href="/armory"
-            className="block bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-2xl px-5 py-4 transition">
-            <div className="flex items-center gap-3">
-              <span className="text-2xl">🛡</span>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-bold text-blue-300 leading-tight">병기고</p>
-                <p className="text-[11px] text-blue-200/60 leading-snug">MIL·SIL Lab 기체 보관 — HTML · 소스 zip · 제1원리 노트 한 번에 입고, 소화 후 출고</p>
-              </div>
-              <span className="text-blue-500/50 text-sm shrink-0">→</span>
-            </div>
-          </Link>
-          <Link href="/dashboard/company"
-            className="block bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/20 rounded-2xl px-5 py-4 transition">
-            <div className="flex items-center gap-3">
-              <span className="text-2xl">🏢</span>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-bold text-teal-300 leading-tight">회사생활</p>
-                <p className="text-[11px] text-teal-200/60 leading-snug">원칙 리마인더 · 위생 체크 · 저녁 삼분법 — 퇴근 후 2분</p>
-              </div>
-              <span className="text-teal-500/50 text-sm shrink-0">→</span>
-            </div>
-          </Link>
+            <span className="text-amber-500/50 text-sm shrink-0">→</span>
+          </div>
+        </Link>
+
+        {/* 4구역 */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+          {ZONES.map(z => <ZoneCard key={z.key} z={z} />)}
         </div>
 
-        {/* 문 3개 */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-12">
-          {GATES.map(g => <GateCard key={g.href} g={g} />)}
-        </div>
-
-        {/* 개인 영역 — 축 밖, 작게 */}
-        <p className="text-xs text-gray-600 uppercase tracking-widest font-semibold mb-3">개인</p>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-          <MiniLink href="/familia" emoji="❤️" label="Familia Choi · Arrieta" />
-          <MiniLink href="/lifeops" emoji="🌱" label="Life Ops" />
-        </div>
+        {/* 보관함 */}
+        <Link href="/archive"
+          className="flex items-center gap-3 bg-gray-900/50 hover:bg-gray-800 border border-dashed border-gray-800 rounded-2xl px-5 py-3 transition">
+          <span className="text-xl">🗄</span>
+          <span className="flex-1 text-sm text-gray-400">보관함 <span className="text-[11px] text-gray-600">— 끝났거나 멈춘 것 (채용 · 공기업 · 기술사 · 지난 시험 …)</span></span>
+          <span className="text-gray-600 text-sm">→</span>
+        </Link>
 
       </div>
     </main>

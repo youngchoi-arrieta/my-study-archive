@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
 import Link from 'next/link'
-import PortfolioView from '../jobs/components/PortfolioView'
+import PortfolioView from './PortfolioView'
 
 export const metadata = {
   title: '찬란한 무용함 | 나의 전기공학 도장',

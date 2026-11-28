@@ -1,11 +1,11 @@
 'use client'
 import { useState } from 'react'
-import { supabase } from '../../../lib/supabase'
+import { supabase } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import RichEditor from '../../components/RichEditor'
-import { NATURE_COLORS } from '../../../lib/constants'
-import { useDiagramConfig } from '../../../lib/useDiagramConfig'
+import RichEditor from '@/app/components/RichEditor'
+import { NATURE_COLORS } from '@/lib/constants'
+import { useDiagramConfig } from '@/lib/useDiagramConfig'
 
 type SubQuestion = {
   id: number

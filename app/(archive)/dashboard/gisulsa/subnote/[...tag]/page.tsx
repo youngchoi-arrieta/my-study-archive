@@ -13,7 +13,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { useParams, notFound } from 'next/navigation'
-import { QuestionCard } from '@/app/dashboard/gisulsa/_components/QuestionCard'
+import { QuestionCard } from '@/app/(archive)/dashboard/gisulsa/_components/QuestionCard'
 import { TOPIC_MAP, GROUP_META, isKoreaOnly, parseTag, tagLabel } from '@/lib/constants-topics'
 import { type GisulsaSlug } from '@/lib/constants-gisulsa'
 import type { GisulsaQuestion } from '@/lib/constants-gisulsa'

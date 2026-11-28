@@ -16,7 +16,7 @@ import {
   GISULSA_MAP, SESSION_SPECS, type GisulsaSlug, type GisulsaQuestion,
 } from '@/lib/constants-gisulsa'
 import { TOPICS, TOPIC_GROUPS, GROUP_META, parseTag, tagTopic, makeTag } from '@/lib/constants-topics'
-import { QuestionCard } from '@/app/dashboard/gisulsa/_components/QuestionCard'
+import { QuestionCard } from '@/app/(archive)/dashboard/gisulsa/_components/QuestionCard'
 import {
   seedOf, loadDbQuestions, mergeQuestions, saveQuestion, loadPapers, savePaper, knownPoints,
 } from '@/lib/gisulsaData'
