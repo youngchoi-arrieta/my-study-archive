@@ -19,7 +19,7 @@ import {
   TOPIC_GROUPS, GROUP_META, isKoreaOnly, type TopicGroup,
 } from '@/lib/constants-topics'
 import { GISULSA_MAP } from '@/lib/constants-gisulsa'
-import { QuestionCard } from '@/app/dashboard/gisulsa/_components/QuestionCard'
+import { QuestionCard } from '@/app/(archive)/dashboard/gisulsa/_components/QuestionCard'
 import {
   allSeed, loadDbQuestions, mergeQuestions, loadDenkenRefs,
   loadSubnotes, saveSubnote, buildBoard, STATUS_META,

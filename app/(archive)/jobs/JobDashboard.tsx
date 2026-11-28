@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { supabase } from '../../lib/supabase'
+import { supabase } from '@/lib/supabase'
 import { Job, TRACK_LABELS } from './types'
 import KanbanView from './components/KanbanView'
 import TimelineView from './components/TimelineView'

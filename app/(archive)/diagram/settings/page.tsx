@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { useDiagramConfig, type TopicTree } from '../../../lib/useDiagramConfig'
+import { useDiagramConfig, type TopicTree } from '@/lib/useDiagramConfig'
 
 const COLORS = [
   { label: '파랑', value: 'bg-blue-700' },
