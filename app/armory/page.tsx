@@ -13,6 +13,7 @@ import IntakeModal from './_components/IntakeModal'
 import ReactorPanel from './_components/ReactorPanel'
 import ReleaseLedger from './_components/ReleaseLedger'
 import SkillTree from './_components/SkillTree'
+import SuitEmblem from './_components/SuitEmblem'
 
 // 병기고 (Armory) — /armory
 // -------------------------------------------------------------------
@@ -117,9 +118,10 @@ function ArmoryInner() {
       <div className="max-w-6xl mx-auto">
         <Link href="/" className="text-xs text-gray-500 hover:text-gray-300">← 홈</Link>
         <div className="flex flex-wrap items-end gap-3 mt-2 mb-5">
+          <SuitEmblem size={52} className="shrink-0 drop-shadow-[0_0_10px_rgba(34,211,238,0.35)]" />
           <div className="flex-1 min-w-0">
-            <h1 className="text-3xl font-bold">🛡 병기고</h1>
-            <p className="text-sm text-gray-500">집에서 만들고 · 소화한 뒤 · 회사로 출고 — MIL·SIL Lab 기체 보관소</p>
+            <h1 className="text-3xl font-bold">병기고</h1>
+            <p className="text-sm text-gray-500">⚛ 리액터(물리모델) · 🦾 슈트(SIL/MIL) · 📘 매뉴얼(제1원리 노트) — 집에서 만들고, 소화한 뒤, 회사로 출고</p>
           </div>
           <button onClick={() => setIntake(true)} disabled={!!err}
             className="bg-blue-600 hover:bg-blue-500 disabled:opacity-40 rounded-xl px-4 py-2.5 text-sm font-semibold">
