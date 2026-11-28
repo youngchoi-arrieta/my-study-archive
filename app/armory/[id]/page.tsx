@@ -5,9 +5,9 @@ import Link from 'next/link'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { FAMILIES, SLOT_META, SLOTS, STATUS_META, STATUS_ORDER, type Slot, type UnitStatus } from '@/lib/constants-armory'
 import {
-  ARMORY_EVENT, clearSlot, deleteRevision, deleteUnit, fetchUnit, fetchUnits, filePath, fileName, fmtSize,
-  putSlot, signedArmoryUrl, signedDownloadUrl, unitLabel, updateRevision, updateUnit,
-  type Revision, type Unit,
+  ARMORY_EVENT, clearSlot, deleteRevision, deleteUnit, fetchReactors, fetchUnit, fetchUnits, filePath, fileName, fmtSize,
+  putSlot, reactorLabel, setMount, signedArmoryUrl, signedDownloadUrl, unitLabel, updateRevision, updateUnit,
+  type ReactorState, type Revision, type Unit,
 } from '@/lib/armory'
 import { FamilyChip, StageChip, StatusBadge } from '../_components/bits'
 import DigestPanel from '../_components/DigestPanel'
@@ -82,6 +82,48 @@ function SpecEditor({ unit, all, onDone }: { unit: Unit; all: Unit[]; onDone: ()
         <button onClick={onDone} className="text-xs text-gray-400 hover:text-white px-3 py-1.5">취소</button>
         <button onClick={save} disabled={busy || !f.name.trim()} className="text-xs bg-blue-600 hover:bg-blue-500 disabled:opacity-40 rounded-lg px-3 py-1.5 font-semibold">저장</button>
       </div>
+    </div>
+  )
+}
+
+// ── ⚛ 장착 리액터 (물리모델) ─────────────────────────────────────
+function MountBox({ unit, rx }: { unit: Unit; rx: ReactorState }) {
+  const [open, setOpen] = useState(false)
+  const [err, setErr] = useState('')
+  if (!rx.ready) return null
+  const mounted = rx.reactors.filter(r => r.unitIds.includes(unit.id))
+  return (
+    <div className="bg-gray-900 rounded-2xl p-4 border border-cyan-900/50">
+      <div className="flex items-center gap-2 mb-2">
+        <p className="text-sm font-bold flex-1">⚛ 장착 리액터</p>
+        <button onClick={() => setOpen(v => !v)} className="text-[11px] text-cyan-300 hover:text-cyan-200">{open ? '닫기' : '바꾸기'}</button>
+      </div>
+      {mounted.length === 0 ? <p className="text-[11px] text-gray-600">장착한 물리모델이 없어요.</p> : (
+        <ul className="space-y-1">
+          {mounted.map(r => (
+            <li key={r.id} className="text-xs">
+              <Link href={`/armory?tab=lineage`} className="text-cyan-200 hover:text-cyan-100">⚛ {reactorLabel(r)}</Link>
+              {r.physics && <p className="text-[10px] text-gray-500 leading-snug">{r.physics}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {open && (
+        <div className="mt-3 pt-3 border-t border-gray-800 space-y-1">
+          {rx.reactors.length === 0 && <p className="text-[11px] text-gray-600">스킬트리 탭에서 리액터를 먼저 만들어 주세요.</p>}
+          {rx.reactors.map(r => {
+            const on = r.unitIds.includes(unit.id)
+            return (
+              <label key={r.id} className="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+                <input type="checkbox" checked={on} className="accent-cyan-400 w-4 h-4"
+                  onChange={e => setMount(unit.id, r.id, e.target.checked).catch(x => setErr(errMsg(x)))} />
+                {reactorLabel(r)}
+              </label>
+            )
+          })}
+        </div>
+      )}
+      {err && <p className="text-[11px] text-red-400 mt-1">{err}</p>}
     </div>
   )
 }
@@ -244,11 +286,13 @@ function UnitInner() {
   const [err, setErr] = useState('')
   const [edit, setEdit] = useState(false)
   const [intake, setIntake] = useState(false)
+  const [rx, setRx] = useState<ReactorState>({ ready: false, error: '', reactors: [] })
 
   const load = useCallback(() => {
     Promise.all([fetchUnit(id), fetchUnits()])
       .then(([u, a]) => { setAll(a); if (!u) setState('missing'); else { setUnit(u); setState('ok') } })
       .catch(e => { setErr(errMsg(e)); setState('error') })
+    fetchReactors().then(setRx)
   }, [id])
   useEffect(() => {
     load()
@@ -341,6 +385,7 @@ function UnitInner() {
                 </ul>
               )}
             </div>
+            <MountBox unit={unit} rx={rx} />
             <NoteLinker unitId={unit.id} noteIds={unit.noteIds} />
             <button onClick={() => {
               if (!confirm(`'${unitLabel(unit)}' 기체를 통째로 지울까요?\n리비전 ${unit.revisions.length}개와 올린 파일, 출고 기록이 모두 지워져요.`)) return

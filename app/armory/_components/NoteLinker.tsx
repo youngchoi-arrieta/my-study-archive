@@ -8,7 +8,14 @@ import { linkNote } from '@/lib/armory'
 // 기체 ↔ 서가 보고서 연결
 // 제1원리 노트(리비전마다 한 장)와 달리, 로드맵·분석 같은 PDF 보고서는 서가에 두고 여기서 이어 둔다.
 
-export default function NoteLinker({ unitId, noteIds }: { unitId: string; noteIds: string[] }) {
+// 기본은 기체에 잇는다. 리액터 매뉴얼처럼 다른 곳에 이을 때는 onToggle 과 title 을 넘긴다.
+export default function NoteLinker({ unitId, noteIds, onToggle, title = '📚 서가 보고서', empty = '연결된 보고서가 없어요.' }: {
+  unitId?: string
+  noteIds: string[]
+  onToggle?: (noteId: string, on: boolean) => Promise<void>
+  title?: string
+  empty?: string
+}) {
   const [notes, setNotes] = useState<Note[] | null>(null)
   const [q, setQ] = useState('')
   const [adding, setAdding] = useState(false)
@@ -29,18 +36,19 @@ export default function NoteLinker({ unitId, noteIds }: { unitId: string; noteId
   }, [notes, noteIds, q])
 
   const toggle = (id: string, on: boolean) =>
-    linkNote(unitId, id, on).catch(e => setErr(String(e?.message ?? e)))
+    (onToggle ? onToggle(id, on) : unitId ? linkNote(unitId, id, on) : Promise.resolve())
+      .catch(e => setErr(String(e?.message ?? e)))
 
   return (
     <div className="bg-gray-900 rounded-2xl p-4 border border-gray-800">
       <div className="flex items-center gap-2 mb-2">
-        <p className="text-sm font-bold flex-1">📚 서가 보고서</p>
+        <p className="text-sm font-bold flex-1">{title}</p>
         <button onClick={() => setAdding(v => !v)} className="text-[11px] text-blue-300 hover:text-blue-200">
           {adding ? '닫기' : '+ 연결'}
         </button>
       </div>
       {notes == null ? <p className="text-[11px] text-gray-600">불러오는 중…</p>
-        : linked.length === 0 ? <p className="text-[11px] text-gray-600">연결된 보고서가 없어요.</p>
+        : linked.length === 0 ? <p className="text-[11px] text-gray-600">{empty}</p>
         : (
           <ul className="space-y-1">
             {linked.map(n => (

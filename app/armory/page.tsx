@@ -4,11 +4,15 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { CORE_FAMILY, FAMILIES, familyColor } from '@/lib/constants-armory'
-import { ARMORY_EVENT, fetchUnits, latestRev, stageOf, type Unit } from '@/lib/armory'
+import {
+  ARMORY_EVENT, fetchReactors, fetchUnits, latestRev, reactorsOf, stageOf,
+  type Reactor, type ReactorState, type Unit,
+} from '@/lib/armory'
 import { FamilyChip, SlotDots, StageChip, StatusBadge } from './_components/bits'
 import IntakeModal from './_components/IntakeModal'
-import LineageMap from './_components/LineageMap'
+import ReactorPanel from './_components/ReactorPanel'
 import ReleaseLedger from './_components/ReleaseLedger'
+import SkillTree from './_components/SkillTree'
 
 // 병기고 (Armory) — /armory
 // -------------------------------------------------------------------
@@ -16,18 +20,18 @@ import ReleaseLedger from './_components/ReleaseLedger'
 // 리비전 = ▶ 실행 HTML + 📦 소스 zip + 📐 제1원리 노트 PDF (한 번에 입고)
 // 회사로는 소화 체크를 다 채운 리비전만 '출고'하고, 출고 대장에 남긴다.
 //
-//   격납고   계열별 기체 카드 (세 칸 채움 · 단계)
-//   계보     계열 × 마크 번호 지도, 계승 화살표, 공통 코어 버스
+//   격납고   계열별 기체 카드 (세 칸 채움 · 단계 · 장착 리액터)
+//   스킬트리 ⚛ 아크리액터(물리모델) → 🦾 슈트(기체) → 계승, 📘 매뉴얼 / 리액터 목록
 //   출고 대장 입고 → 소화 중 → 출고 대기 → 출고됨 + 출고 기록
 
 type Tab = 'hangar' | 'lineage' | 'ledger'
 const TABS: { key: Tab; label: string }[] = [
   { key: 'hangar', label: '🛡 격납고' },
-  { key: 'lineage', label: '🧬 계보' },
+  { key: 'lineage', label: '⚛ 스킬트리' },
   { key: 'ledger', label: '🚚 출고 대장' },
 ]
 
-function UnitCard({ u }: { u: Unit }) {
+function UnitCard({ u, reactors }: { u: Unit; reactors: Reactor[] }) {
   const r = latestRev(u)
   const c = familyColor(u.family)
   return (
@@ -39,6 +43,16 @@ function UnitCard({ u }: { u: Unit }) {
       </div>
       <p className="text-sm font-semibold text-gray-100 leading-snug">{u.name}</p>
       {u.summary && <p className="text-[11px] text-gray-500 leading-snug line-clamp-2">{u.summary}</p>}
+      {reactors.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {reactors.map(r => (
+            <span key={r.id} title={r.physics ?? r.name}
+              className="text-[10px] text-cyan-200 bg-cyan-500/10 border border-cyan-500/25 rounded px-1.5 py-0.5 leading-none">
+              ⚛ {r.code ?? r.name}
+            </span>
+          ))}
+        </div>
+      )}
       <div className="mt-auto pt-2 flex items-center gap-2 border-t border-gray-800">
         <SlotDots rev={r} />
         <span className="text-[11px] text-gray-400 tabular-nums">{r?.ver ?? ''}</span>
@@ -56,11 +70,18 @@ function ArmoryInner() {
   const [ready, setReady] = useState(false)
   const [err, setErr] = useState('')
   const [intake, setIntake] = useState(false)
+  const [rx, setRx] = useState<ReactorState>({ ready: false, error: '', reactors: [] })
+  const [picked, setPicked] = useState<string | null>(null)
 
   const load = useCallback(() => {
     fetchUnits().then(u => { setUnits(u); setErr(''); setReady(true) })
       .catch(e => { setErr(String(e?.message ?? e)); setReady(true) })
+    fetchReactors().then(setRx)
   }, [])
+  const pickReactor = (id: string | null) => {
+    setPicked(id)
+    if (id) setTimeout(() => document.getElementById(`reactor-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50)
+  }
   useEffect(() => {
     load()
     window.addEventListener(ARMORY_EVENT, load)
@@ -139,7 +160,14 @@ function ArmoryInner() {
               병기고를 불러오지 못했어요. Supabase 에서 <code className="text-red-200">supabase/armory_migration.sql</code> 을 먼저 실행해 주세요.
               <p className="text-[11px] text-red-400/70 mt-1">{err}</p>
             </div>
-          ) : tab === 'lineage' ? <LineageMap units={units} />
+          ) : tab === 'lineage' ? (
+            <div className="space-y-6">
+              <SkillTree units={units} reactors={rx.reactors} reactorReady={rx.ready}
+                selected={picked} onPickReactor={pickReactor} />
+              <ReactorPanel reactors={rx.reactors} units={units} ready={rx.ready} error={rx.error}
+                selected={picked} onSelect={pickReactor} />
+            </div>
+          )
           : tab === 'ledger' ? <ReleaseLedger units={units} />
           : (
             <div className="space-y-7">
@@ -151,7 +179,7 @@ function ArmoryInner() {
                     {g.family === CORE_FAMILY && <span className="text-[10px] text-gray-600">— 다른 기체가 꽂히는 공통 부품</span>}
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                    {g.list.map(u => <UnitCard key={u.id} u={u} />)}
+                    {g.list.map(u => <UnitCard key={u.id} u={u} reactors={reactorsOf(u.id, rx.reactors)} />)}
                   </div>
                 </section>
               ))}

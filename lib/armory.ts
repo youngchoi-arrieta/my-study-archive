@@ -415,6 +415,103 @@ export async function linkNote(unitId: string, noteId: string, on: boolean) {
   changed()
 }
 
+// ── 아크리액터 (물리모델) ────────────────────────────────────────────
+//   ⚛ 리액터 = 물리모델. 여러 슈트(기체)가 같은 리액터를 장착한다.
+//   📘 매뉴얼 = 리액터에 이은 서가 노트 (제1원리 노트 · 설계도).
+//   표가 아직 없으면(armory_reactor_migration.sql 미실행) ready=false 로 돌려주고
+//   병기고의 나머지 화면은 그대로 돌아가게 한다.
+
+export interface Reactor {
+  id: string
+  code: string | null
+  name: string
+  physics: string | null
+  equations: string | null
+  sort_order: number
+  created_at: string
+  updated_at: string
+  unitIds: string[]
+  noteIds: string[]
+}
+export interface ReactorState { ready: boolean; error: string; reactors: Reactor[] }
+
+type ReactorRow = Omit<Reactor, 'unitIds' | 'noteIds'> & {
+  arm_unit_reactors?: { unit_id: string }[] | null
+  arm_reactor_notes?: { note_id: string }[] | null
+}
+
+export async function fetchReactors(): Promise<ReactorState> {
+  const { data, error } = await supabase.from('arm_reactors')
+    .select('*, arm_unit_reactors(unit_id), arm_reactor_notes(note_id)')
+  if (error) return { ready: false, error: error.message, reactors: [] }
+  const mk = (c: string | null) => { const m = c?.match(/(\d+)/); return m ? Number(m[1]) : 9999 }
+  const reactors = ((data ?? []) as unknown as ReactorRow[]).map(r => {
+    const { arm_unit_reactors, arm_reactor_notes, ...rest } = r
+    return {
+      ...rest,
+      unitIds: (arm_unit_reactors ?? []).map(x => x.unit_id),
+      noteIds: (arm_reactor_notes ?? []).map(x => x.note_id),
+    }
+  }).sort((a, b) => a.sort_order - b.sort_order || mk(a.code) - mk(b.code) || a.name.localeCompare(b.name, 'ko'))
+  return { ready: true, error: '', reactors }
+}
+
+export const reactorLabel = (r: Pick<Reactor, 'code' | 'name'>) => r.code ? `${r.code} ${r.name}` : r.name
+export const reactorsOf = (unitId: string, rs: Reactor[]) => rs.filter(r => r.unitIds.includes(unitId))
+
+export type ReactorPatch = Partial<Pick<Reactor, 'code' | 'name' | 'physics' | 'equations' | 'sort_order'>>
+
+export async function createReactor(p: { code?: string; name: string; physics?: string; equations?: string }): Promise<string> {
+  const { data: last } = await supabase.from('arm_reactors').select('sort_order').order('sort_order', { ascending: false }).limit(1)
+  const sort = ((last?.[0] as { sort_order?: number } | undefined)?.sort_order ?? 0) + 1
+  const { data, error } = await supabase.from('arm_reactors').insert({
+    code: blank(p.code), name: p.name.trim(), physics: blank(p.physics), equations: blank(p.equations), sort_order: sort,
+  }).select('id').single()
+  if (error) throw error
+  if (!data) throw new Error('리액터를 만들지 못했어요. 로그인 상태를 확인해 주세요.')
+  changed()
+  return (data as { id: string }).id
+}
+
+export async function updateReactor(id: string, patch: ReactorPatch) {
+  const p: Record<string, unknown> = { ...patch, updated_at: new Date().toISOString() }
+  for (const k of ['code', 'physics', 'equations'] as const) {
+    if (k in patch) p[k] = blank(patch[k] as string | null)
+  }
+  if (patch.name !== undefined) p.name = patch.name.trim()
+  const { data, error } = await supabase.from('arm_reactors').update(p).eq('id', id).select('id')
+  if (error) throw error
+  if (!data?.length) throw new Error('리액터를 고치지 못했어요. 로그인 상태를 확인해 주세요.')
+  changed()
+}
+
+export async function deleteReactor(id: string) {
+  const { data, error } = await supabase.from('arm_reactors').delete().eq('id', id).select('id')
+  if (error) throw error
+  if (!data?.length) throw new Error('리액터를 지우지 못했어요.')
+  changed()
+}
+
+// 슈트에 리액터 장착 / 떼기
+export async function setMount(unitId: string, reactorId: string, on: boolean) {
+  const q = on
+    ? supabase.from('arm_unit_reactors').upsert({ unit_id: unitId, reactor_id: reactorId })
+    : supabase.from('arm_unit_reactors').delete().eq('unit_id', unitId).eq('reactor_id', reactorId)
+  const { error } = await q
+  if (error) throw error
+  changed()
+}
+
+// 리액터 ↔ 서가 노트 (매뉴얼)
+export async function linkReactorNote(reactorId: string, noteId: string, on: boolean) {
+  const q = on
+    ? supabase.from('arm_reactor_notes').upsert({ reactor_id: reactorId, note_id: noteId })
+    : supabase.from('arm_reactor_notes').delete().eq('reactor_id', reactorId).eq('note_id', noteId)
+  const { error } = await q
+  if (error) throw error
+  changed()
+}
+
 // ── 파일 열기 ───────────────────────────────────────────────────────
 export const signedArmoryUrl = (path: string) => signPath(ARMORY_BUCKET, path, 60 * 60)
 
