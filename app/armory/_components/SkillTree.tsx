@@ -37,35 +37,50 @@ export default function SkillTree({ units, reactors, reactorReady, selected, onP
   const X0 = showReactors ? RCX + RR + 96 : PAD + 8
 
   const layout = useMemo(() => {
-    const byId = new Map(units.map(u => [u.id, u]))
-    // 계승 깊이 (순환 방지)
-    const depth = new Map<string, number>()
-    const depthOf = (u: Unit, seen = new Set<string>()): number => {
-      if (depth.has(u.id)) return depth.get(u.id)!
-      const p = u.parent_id ? byId.get(u.parent_id) : undefined
-      const d = p && !seen.has(p.id) ? depthOf(p, new Set([...seen, u.id])) + 1 : 0
-      depth.set(u.id, d)
-      return d
-    }
-    units.forEach(u => depthOf(u))
-
     const known = FAMILIES.map(f => f.label)
     const extra = [...new Set(units.map(u => u.family ?? '').filter(f => f && !known.includes(f)))]
     const lanes = [...known, ...extra, ''].filter(l => units.some(u => (u.family ?? '') === l))
 
+    // 레인 안 배치: 계승 사슬 하나 = 블록 하나 (뿌리 → 오른쪽으로 다음 마크).
+    // 블록들을 한 줄에 MAXC 칸까지 왼→오로 채우고, 넘치면 다음 줄로 접는다.
+    // (계승이 하나도 없으면 카드가 바둑판처럼 펼쳐진다)
+    const MAXC = showReactors ? 4 : 5
     const pos = new Map<string, { x: number; y: number }>()
     const bands: { family: string; y: number; h: number }[] = []
     let y = PAD
-    let maxTier = 0
+    let maxCol = 1
     for (const l of lanes) {
       const row = units.filter(u => (u.family ?? '') === l)
-      const tiers = new Map<number, Unit[]>()
-      row.forEach(u => { const t = depth.get(u.id) ?? 0; maxTier = Math.max(maxTier, t); tiers.set(t, [...(tiers.get(t) ?? []), u]) })
-      const stack = Math.max(...[...tiers.values()].map(v => v.length))
-      const h = LANE_TOP + stack * (NH + GY) - GY + LANE_BOT
-      tiers.forEach((list, t) => list.forEach((u, i) => pos.set(u.id, { x: X0 + t * (NW + GX), y: y + LANE_TOP + i * (NH + GY) })))
-      bands.push({ family: l, y, h })
-      y += h + LANE_GAP
+      const inLane = new Set(row.map(u => u.id))
+      const roots = row.filter(u => !u.parent_id || !inLane.has(u.parent_id) || u.parent_id === u.id)
+      const placed = new Set<string>()
+      const blocks: { cols: Unit[][] }[] = []
+      const grow = (start: Unit) => {
+        const cols: Unit[][] = [[start]]
+        placed.add(start.id)
+        for (let t = 0; t < cols.length && t < 12; t++) {
+          const next = row.filter(u => !placed.has(u.id) && cols[t].some(p => p.id === u.parent_id))
+          next.forEach(u => placed.add(u.id))
+          if (next.length) cols.push(next)
+        }
+        blocks.push({ cols })
+      }
+      roots.forEach(grow)
+      row.filter(u => !placed.has(u.id)).forEach(grow)   // 순환 계승 등 남은 것
+
+      let col = 0, rowY = y + LANE_TOP, rowH = 0
+      for (const b of blocks) {
+        const w = b.cols.length
+        const h = Math.max(...b.cols.map(c => c.length)) * (NH + GY) - GY
+        if (col > 0 && col + w > MAXC) { rowY += rowH + GY; col = 0; rowH = 0 }
+        b.cols.forEach((c, t) => c.forEach((u, i) => pos.set(u.id, { x: X0 + (col + t) * (NW + GX), y: rowY + i * (NH + GY) })))
+        col += w
+        maxCol = Math.max(maxCol, col)
+        rowH = Math.max(rowH, h)
+      }
+      const laneH = rowY + rowH - y + LANE_BOT
+      bands.push({ family: l, y, h: laneH })
+      y += laneH + LANE_GAP
     }
     const lanesBottom = y - LANE_GAP
 
@@ -80,7 +95,7 @@ export default function SkillTree({ units, reactors, reactorReady, selected, onP
       for (const w of want) { const cy = Math.max(w.t, last + RSP, PAD + RR + 4); rpos.set(w.r.id, cy); last = cy }
     }
     const rBottom = rpos.size ? Math.max(...rpos.values()) + RR + 34 : 0
-    const W = X0 + (maxTier + 1) * (NW + GX) - GX + PAD + 8
+    const W = X0 + maxCol * (NW + GX) - GX + PAD + 8
     const H = Math.max(lanesBottom, rBottom) + PAD
     return { pos, bands, rpos, W, H }
   }, [units, reactors, showReactors, X0])
