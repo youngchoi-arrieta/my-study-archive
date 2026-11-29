@@ -7,6 +7,7 @@ import {
   STAGE_META, digestState, filePath, latestRev, reactorLabel, stageOf,
   type Reactor, type Unit,
 } from '@/lib/armory'
+import { ReactorGlyph, StDefs, StStyle, litOf, type Focus } from './skill-bits'
 
 // 스킬트리 — 아크리액터 → 슈트 → 계승
 // -------------------------------------------------------------------
@@ -24,7 +25,6 @@ const LANE_TOP = 26, LANE_BOT = 12, LANE_GAP = 10
 const RCX = 74, RR = 24, RSP = 76          // 리액터 기둥: 중심 x, 반지름, 최소 간격
 const PAD = 12
 
-type Focus = { kind: 'unit' | 'reactor'; id: string } | null
 const TRAINER_LANE = '#trainer'   // 계열 이름과 겹치지 않는 레인 키
 const laneOf = (u: Unit) => u.kind === 'trainer' ? TRAINER_LANE : (u.family ?? '')
 
@@ -120,24 +120,8 @@ export default function SkillTree({ units, reactors, reactorReady, selected, onP
   }, [shownUnits, shownReactors, showReactors, X0])
 
   // 마우스를 올린 것과 이어진 것들
-  const lit = useMemo(() => {
-    const f: Focus = hover ?? (selected ? { kind: 'reactor', id: selected } : null)
-    if (!f) return null
-    const u = new Set<string>(), r = new Set<string>()
-    if (f.kind === 'reactor') {
-      r.add(f.id)
-      reactors.find(x => x.id === f.id)?.unitIds.forEach(id => u.add(id))
-    } else {
-      const byId = new Map(units.map(x => [x.id, x]))
-      u.add(f.id)
-      let p = byId.get(f.id)?.parent_id
-      for (let k = 0; p && k < 20; k++) { u.add(p); p = byId.get(p)?.parent_id }
-      const down = [f.id]
-      while (down.length) { const id = down.pop()!; units.filter(x => x.parent_id === id && !u.has(x.id)).forEach(x => { u.add(x.id); down.push(x.id) }) }
-      reactors.filter(x => x.unitIds.includes(f.id)).forEach(x => r.add(x.id))
-    }
-    return { u, r }
-  }, [hover, selected, units, reactors])
+  const lit = useMemo(() => litOf(hover ?? (selected ? { kind: 'reactor', id: selected } : null), units, reactors),
+    [hover, selected, units, reactors])
   const dimU = (id: string) => lit && !lit.u.has(id)
   const dimR = (id: string) => lit && !lit.r.has(id)
 
@@ -155,24 +139,7 @@ export default function SkillTree({ units, reactors, reactorReady, selected, onP
       )}
       <div className="overflow-x-auto rounded-2xl border border-cyan-900/40 bg-[radial-gradient(ellipse_at_left,_#07202a_0%,_#030712_55%)]">
         <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block select-none" role="img" aria-label="병기고 스킬트리">
-          <defs>
-            <radialGradient id="arc-core">
-              <stop offset="0%" stopColor="#ecfeff" />
-              <stop offset="35%" stopColor="#67e8f9" />
-              <stop offset="75%" stopColor="#0891b2" stopOpacity={0.5} />
-              <stop offset="100%" stopColor="#0891b2" stopOpacity={0} />
-            </radialGradient>
-            <filter id="st-glow" x="-30%" y="-30%" width="160%" height="160%">
-              <feGaussianBlur stdDeviation="4" result="b" />
-              <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
-            </filter>
-            <marker id="st-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-              <path d="M0,0 L10,5 L0,10 z" fill="#F0997B" />
-            </marker>
-            <pattern id="st-grid" width="24" height="24" patternUnits="userSpaceOnUse">
-              <path d="M24 0 L0 0 0 24" fill="none" stroke="#0e7490" strokeOpacity={0.08} />
-            </pattern>
-          </defs>
+          <StDefs />
           <rect width={W} height={H} fill="url(#st-grid)" />
 
           {/* 계열 레인 */}
@@ -222,24 +189,10 @@ export default function SkillTree({ units, reactors, reactorReady, selected, onP
           {showReactors && shownReactors.filter(r => rpos.has(r.id)).map(r => {
             const cy = rpos.get(r.id)!
             const sel = selected === r.id
-            const nm = r.name.length > 11 ? r.name.slice(0, 10) + '…' : r.name
             return (
-              <g key={r.id} className="cursor-pointer" opacity={dimR(r.id) ? 0.25 : 1}
-                onMouseEnter={() => setHover({ kind: 'reactor', id: r.id })} onMouseLeave={() => setHover(null)}
-                onClick={() => onPickReactor(sel ? null : r.id)}>
-                <title>{`${reactorLabel(r)}\n${r.physics ?? ''}\n장착 슈트 ${r.unitIds.length}벌`}</title>
-                <circle cx={RCX} cy={cy} r={RR + 10} fill="url(#arc-core)" opacity={r.unitIds.length ? 0.9 : 0.35} className="st-pulse" />
-                <circle cx={RCX} cy={cy} r={RR} fill="#04131a" stroke="#67e8f9" strokeWidth={sel ? 3 : 1.6} />
-                {Array.from({ length: 10 }).map((_, k) => {
-                  // 서버·브라우저 소수점 끝자리 차이로 hydration 경고가 나지 않게 반올림
-                  const a = (k / 10) * Math.PI * 2, q = (v: number) => Math.round(v * 100) / 100
-                  return <line key={k} x1={q(RCX + Math.cos(a) * (RR - 8))} y1={q(cy + Math.sin(a) * (RR - 8))}
-                    x2={q(RCX + Math.cos(a) * (RR - 3))} y2={q(cy + Math.sin(a) * (RR - 3))} stroke="#a5f3fc" strokeWidth={2} strokeOpacity={0.8} />
-                })}
-                <circle cx={RCX} cy={cy} r={7} fill="#ecfeff" filter="url(#st-glow)" />
-                <text x={RCX} y={cy + RR + 14} fontSize={10.5} fontWeight={700} textAnchor="middle" fill="#a5f3fc">{r.code ?? '⚛'}</text>
-                <text x={RCX} y={cy + RR + 27} fontSize={10} textAnchor="middle" fill="#cbd5e1">{nm}</text>
-              </g>
+              <ReactorGlyph key={r.id} r={r} cx={RCX} cy={cy} rr={RR} selected={sel} dim={!!dimR(r.id)}
+                onEnter={() => setHover({ kind: 'reactor', id: r.id })} onLeave={() => setHover(null)}
+                onClick={() => onPickReactor(sel ? null : r.id)} />
             )
           })}
 
@@ -303,13 +256,7 @@ export default function SkillTree({ units, reactors, reactorReady, selected, onP
           <span key={s} style={{ color: STAGE_META[s].color }}>■ {STAGE_META[s].label}</span>
         ))}
       </div>
-      <style>{`
-        .st-flow { animation: st-flow 1.1s linear infinite; }
-        @keyframes st-flow { to { stroke-dashoffset: -22; } }
-        .st-pulse { animation: st-pulse 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-        @keyframes st-pulse { 0%,100% { opacity: .55; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.05); } }
-        @media (prefers-reduced-motion: reduce) { .st-flow, .st-pulse { animation: none; } }
-      `}</style>
+      <StStyle />
     </div>
   )
 }

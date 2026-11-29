@@ -12,6 +12,7 @@ import { FamilyChip, SlotDots, StageChip, StatusBadge } from './_components/bits
 import IntakeModal from './_components/IntakeModal'
 import ReactorPanel from './_components/ReactorPanel'
 import ReleaseLedger from './_components/ReleaseLedger'
+import SkillRing from './_components/SkillRing'
 import SkillTree from './_components/SkillTree'
 import SuitEmblem from './_components/SuitEmblem'
 
@@ -31,6 +32,40 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'lineage', label: '⚛ 스킬트리' },
   { key: 'ledger', label: '🚚 출고 대장' },
 ]
+
+// 스킬트리: ◎ 원형(리액터 중심 무게중심 배치) / ☰ 목록(계열 레인) — 고른 보기는 이 브라우저에 기억
+const VIEW_KEY = 'armory-skill-view'
+function SkillView({ units, rx, picked, onPick }: {
+  units: Unit[]; rx: ReactorState; picked: string | null; onPick: (id: string | null) => void
+}) {
+  // 데이터를 불러온 뒤(브라우저에서만) 그려지는 부분이라 처음 값으로 바로 읽어도 된다
+  const [view, setView] = useState<'ring' | 'lanes'>(() => {
+    try { return localStorage.getItem(VIEW_KEY) === 'lanes' ? 'lanes' : 'ring' } catch { return 'ring' }
+  })
+  const pick = (v: 'ring' | 'lanes') => { setView(v); try { localStorage.setItem(VIEW_KEY, v) } catch { /* 저장소 막힘 */ } }
+  const canRing = rx.ready && rx.reactors.length > 0
+  const ring = canRing && view === 'ring'
+  return (
+    <div className="space-y-2">
+      {canRing && (
+        <div className="flex gap-1 text-xs">
+          {([['ring', '◎ 원형'], ['lanes', '☰ 목록']] as const).map(([k, l]) => (
+            <button key={k} onClick={() => pick(k)}
+              className={`px-2.5 py-1 rounded-lg ${view === k ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/40' : 'bg-gray-900 text-gray-400 hover:text-gray-200 border border-gray-800'}`}>
+              {l}
+            </button>
+          ))}
+          <span className="ml-2 self-center text-[11px] text-gray-600">
+            {ring ? '리액터를 누르면 그 장착 기체가 밝아져요' : '리액터를 누르면 그 장착 기체만 남아요 · 계승은 왼→오'}
+          </span>
+        </div>
+      )}
+      {ring
+        ? <SkillRing units={units} reactors={rx.reactors} selected={picked} onPickReactor={onPick} />
+        : <SkillTree units={units} reactors={rx.reactors} reactorReady={rx.ready} selected={picked} onPickReactor={onPick} />}
+    </div>
+  )
+}
 
 function UnitCard({ u, reactors }: { u: Unit; reactors: Reactor[] }) {
   const r = latestRev(u)
@@ -169,8 +204,7 @@ function ArmoryInner() {
             </div>
           ) : tab === 'lineage' ? (
             <div className="space-y-6">
-              <SkillTree units={units} reactors={rx.reactors} reactorReady={rx.ready}
-                selected={picked} onPickReactor={pickReactor} />
+              <SkillView units={units} rx={rx} picked={picked} onPick={pickReactor} />
               <ReactorPanel reactors={rx.reactors} units={units} ready={rx.ready} error={rx.error}
                 selected={picked} onSelect={pickReactor} />
             </div>
