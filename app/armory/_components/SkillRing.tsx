@@ -8,7 +8,8 @@ import { ReactorGlyph, StDefs, StStyle, litOf, q, type Focus } from './skill-bit
 
 // 스킬트리 — 원형 보기 (무게중심 배치)
 // -------------------------------------------------------------------
-//   ⚛  큰 원 위     아크리액터. 같이 장착되는 일이 많은 리액터끼리 이웃하게 순서를 정한다
+//   ⚛  안쪽 원      코어 리액터 — 많은 기체가 같이 쓰는 기반 물리모델 (자동 선정, 아래 isCore)
+//   ⚛  큰 원 위     나머지 리액터. 같이 장착되는 일이 많은 리액터끼리 이웃하게 순서를 정한다
 //   🦾  원 안       기체 = 자기가 장착한 리액터들 위치의 평균(무게중심)
 //                   → 리액터 하나 전용이면 그 리액터 바로 안쪽, 여럿이 같이 쓰면 중심 쪽
 //                   (원 위 점들의 평균은 늘 원 안에 있고, 흩어진 리액터를 많이 쓸수록 중심에 가깝다)
@@ -20,6 +21,16 @@ const BW = 118, BH = 42          // 기체 배지
 const RR = 22                    // 리액터 반지름
 const MX = 130, MT = 74          // 좌우 여백(리액터 이름표), 위 여백
 const BAND_GAP = 56, BAND_ROW = BH + 14, BAND_COL = BW + 14
+const RRC = 30                   // 코어 리액터 반지름 (크게)
+
+// 코어 리액터 고르기: 장착 기체가 3벌 이상이고, 가장 많이 쓰이는 리액터의 60% 이상. 최대 4개.
+// 리액터가 5개 미만이면 두 겹으로 나누지 않는다.
+function pickCore(rs: Reactor[]): Set<string> {
+  if (rs.length < 5) return new Set()
+  const max = Math.max(...rs.map(r => r.unitIds.length))
+  return new Set([...rs].filter(r => r.unitIds.length >= 3 && r.unitIds.length >= 0.6 * max)
+    .sort((a, b) => b.unitIds.length - a.unitIds.length).slice(0, 4).map(r => r.id))
+}
 
 // 같이 장착되는 일이 많은 리액터끼리 붙여 세운다
 //   탐욕법: 사슬의 양 끝 중 어느 쪽에든, 남은 리액터 중 그 끝과 가장 많이 겹치는 것을 붙인다
@@ -51,15 +62,23 @@ export default function SkillRing({ units, reactors, selected, onPickReactor }: 
   const [hover, setHover] = useState<Focus>(null)
 
   const layout = useMemo(() => {
-    const ring = orderReactors(reactors)
-    const n = ring.length
-    const RG = Math.min(380, Math.max(250, 200 + 17 * n))    // 원 반지름
+    const coreIds = pickCore(reactors)
+    const core = orderReactors(reactors.filter(r => coreIds.has(r.id)))
+    const outer = orderReactors(reactors.filter(r => !coreIds.has(r.id)))
+    const ring = [...core, ...outer]
+    const n = outer.length
+    const RG = Math.min(390, Math.max(250, 200 + 17 * n + (core.length ? 40 : 0)))    // 바깥 원 반지름
+    const RC = core.length > 1 ? RG * 0.2 : 0                                          // 코어 원 반지름 (하나면 정중앙)
     const W = 2 * (RG + RR + MX)
     const cx = W / 2, cy = MT + RG
-    const rpos = new Map<string, { x: number; y: number; a: number }>()
-    ring.forEach((r, k) => {
+    const rpos = new Map<string, { x: number; y: number; a: number; core: boolean }>()
+    outer.forEach((r, k) => {
       const a = -Math.PI / 2 + (2 * Math.PI * k) / n
-      rpos.set(r.id, { x: cx + RG * Math.cos(a), y: cy + RG * Math.sin(a), a })
+      rpos.set(r.id, { x: cx + RG * Math.cos(a), y: cy + RG * Math.sin(a), a, core: false })
+    })
+    core.forEach((r, k) => {
+      const a = -Math.PI / 2 + (2 * Math.PI * k) / core.length + (core.length === 2 ? Math.PI / 2 : 0)
+      rpos.set(r.id, { x: cx + RC * Math.cos(a), y: cy + RC * Math.sin(a), a, core: true })
     })
 
     // 원 안: 리액터를 장착한 슈트. 아래 띠: 훈련장 · 미장착
@@ -93,9 +112,13 @@ export default function SkillRing({ units, reactors, selected, onPickReactor }: 
       const d = g.length > 1 ? 34 : 0
       pos.set(u.id, { x: t.x + d * Math.cos(a), y: t.y + d * Math.sin(a) })
     })
-    // 밀어내기 + 제자리로 당기기 + 원 안에 가두기
+    // 밀어내기 + 제자리로 당기기 + 원 안에 가두기 + 코어 리액터(이름표 포함) 비켜 가기
     const ids = inner.map(u => u.id)
     const LIM = RG - RR - 36
+    const HX = BW / 2 + RRC + 8, HY = BH / 2 + RRC + 18
+    const cores = core.map(r => rpos.get(r.id)!)
+    const outerPos = outer.map(r => rpos.get(r.id)!)
+    const CD = RC + RRC + 28                       // 코어 원판 반지름 (안내 원과 같은 값)
     for (let it = 0; it < 260; it++) {
       for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
         const a = pos.get(ids[i])!, b = pos.get(ids[j])!
@@ -109,6 +132,23 @@ export default function SkillRing({ units, reactors, selected, onPickReactor }: 
         p.x += (t.x - p.x) * 0.03; p.y += (t.y - p.y) * 0.03
         const dx = p.x - cx, dy = p.y - cy, d = Math.hypot(dx, dy)
         if (d > LIM) { p.x = cx + dx * LIM / d; p.y = cy + dy * LIM / d }
+        // 코어 원판은 비워 둔다 — 기체는 원판 가장자리 밖으로 (코어가 한가운데 핵처럼 보이게)
+        if (cores.length) {
+          const ex = p.x - cx, ey = p.y - cy
+          // 배지 상자를 원판 반지름 방향으로 잰 반폭 (가로로 길어서 방향에 따라 다르다)
+          const L = Math.hypot(ex, ey) || 1
+          const half = Math.abs(ex / L) * BW / 2 + Math.abs(ey / L) * BH / 2
+          const need = CD + half
+          if (L < need) { const ux = L > 1 ? ex / L : 0, uy = L > 1 ? ey / L : 1; p.x = cx + ux * need; p.y = cy + uy * need }
+        }
+        for (const c of [...cores, ...outerPos]) {   // 리액터 상자(아래로 이름표 몫만큼 길게) 밖으로
+          const big = c.core, hx = big ? HX : BW / 2 + RR + 8, hy = big ? HY : BH / 2 + RR + 14
+          const ccy = c.y + 10
+          const ox = hx - Math.abs(p.x - c.x), oy = hy - Math.abs(p.y - ccy)
+          if (ox <= 0 || oy <= 0) continue
+          if (ox < oy) p.x += (p.x >= c.x ? 1 : -1) * ox
+          else p.y += (p.y >= ccy ? 1 : -1) * oy
+        }
       }
     }
 
@@ -133,14 +173,14 @@ export default function SkillRing({ units, reactors, selected, onPickReactor }: 
       y = top + h + 14
     }
     const H = Math.max(y, cy + RG + RR + 50) + 10
-    return { ring, rpos, pos, bands, W, H, cx, cy, RG }
+    return { ring, rpos, pos, bands, W, H, cx, cy, RG, RC, CD, hasCore: core.length > 0 }
   }, [units, reactors])
 
   const lit = useMemo(() => litOf(hover ?? (selected ? { kind: 'reactor', id: selected } : null), units, reactors),
     [hover, selected, units, reactors])
 
   if (!units.length) return <p className="text-sm text-gray-500 py-10 text-center">아직 기체가 없어요.</p>
-  const { ring, rpos, pos, bands, W, H, cx, cy, RG } = layout
+  const { ring, rpos, pos, bands, W, H, cx, cy, RG, RC, CD, hasCore } = layout
 
   return (
     <div className="space-y-2">
@@ -150,10 +190,21 @@ export default function SkillRing({ units, reactors, selected, onPickReactor }: 
           <StDefs />
           <rect width={W} height={H} fill="url(#st-grid)" />
 
-          {/* 안내 원: 바깥 = 전용, 안쪽 = 공유 */}
+          {/* 안내 원: 바깥 = 전용, 안쪽 = 공유 · 코어 */}
           <circle cx={cx} cy={cy} r={RG} fill="none" stroke="#22d3ee" strokeOpacity={0.18} strokeWidth={1.2} />
-          <circle cx={cx} cy={cy} r={RG * 0.42} fill="#22d3ee" fillOpacity={0.025} stroke="#22d3ee" strokeOpacity={0.12} strokeDasharray="3 6" />
-          <text x={cx} y={q(cy - RG * 0.42 + 14)} fontSize={9.5} textAnchor="middle" fill="#155e75" letterSpacing={2}>공유 많음</text>
+          {hasCore ? (
+            <g>
+              <circle cx={cx} cy={cy} r={q(CD)} fill="url(#arc-core)" opacity={0.12} />
+              <circle cx={cx} cy={cy} r={q(CD)} fill="none" stroke="#67e8f9" strokeOpacity={0.3} strokeDasharray="2 5" />
+              {RC > 0 && <circle cx={cx} cy={cy} r={q(RC)} fill="none" stroke="#67e8f9" strokeOpacity={0.35} strokeWidth={1.4} />}
+              <text x={cx} y={q(cy - CD - 6)} fontSize={10} fontWeight={700} textAnchor="middle" fill="#22d3ee" letterSpacing={4}>CORE</text>
+            </g>
+          ) : (
+            <g>
+              <circle cx={cx} cy={cy} r={RG * 0.42} fill="#22d3ee" fillOpacity={0.025} stroke="#22d3ee" strokeOpacity={0.12} strokeDasharray="3 6" />
+              <text x={cx} y={q(cy - RG * 0.42 + 14)} fontSize={9.5} textAnchor="middle" fill="#155e75" letterSpacing={2}>공유 많음</text>
+            </g>
+          )}
 
           {/* 장착 선: 리액터 → 기체, 가운데 쪽으로 살짝 휜다 */}
           {ring.flatMap(r => r.unitIds.filter(id => pos.has(id)).map(id => {
@@ -202,12 +253,18 @@ export default function SkillRing({ units, reactors, selected, onPickReactor }: 
           {/* 아크리액터 — 이름표는 원 바깥쪽으로 */}
           {ring.map(r => {
             const p = rpos.get(r.id)!
+            const sel = selected === r.id
+            if (p.core) return (
+              <ReactorGlyph key={r.id} r={r} cx={q(p.x)} cy={q(p.y)} rr={RRC} selected={sel}
+                dim={!!lit && !lit.r.has(r.id)}
+                onEnter={() => setHover({ kind: 'reactor', id: r.id })} onLeave={() => setHover(null)}
+                onClick={() => onPickReactor(sel ? null : r.id)} />
+            )
             const c = Math.cos(p.a), s = Math.sin(p.a)
             const lr = RR + 16
             const anchor = c > 0.35 ? 'start' : c < -0.35 ? 'end' : 'middle'
             const lx = p.x + c * lr
             const ly = anchor === 'middle' ? (s < 0 ? p.y - RR - 32 : p.y + RR + 14) : p.y + s * lr - 4
-            const sel = selected === r.id
             return (
               <ReactorGlyph key={r.id} r={r} cx={q(p.x)} cy={q(p.y)} rr={RR} selected={sel}
                 dim={!!lit && !lit.r.has(r.id)} lx={lx} ly={ly} anchor={anchor}
@@ -256,6 +313,7 @@ export default function SkillRing({ units, reactors, selected, onPickReactor }: 
 
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-gray-500">
         <span><span className="text-cyan-300">━━</span> ⚛ 장착 — 기체는 장착한 리액터들의 무게중심에 놓여요 (바깥 = 전용, 안쪽 = 공유)</span>
+        {hasCore && <span>CORE = 기체 3벌 이상이 쓰고, 가장 많이 쓰이는 리액터의 60% 이상 쓰이는 리액터 (최대 4개)</span>}
         <span><span className="text-[#F0997B]">──▶</span> 계승</span>
         <span>⚛2 = 리액터 2개 장착</span>
         <span>● 상태: {(['concept', 'building', 'active', 'retired'] as const).map(s => (
