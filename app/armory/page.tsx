@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { CORE_FAMILY, FAMILIES, familyColor } from '@/lib/constants-armory'
+import { CORE_FAMILY, FAMILIES, KIND_META, familyColor } from '@/lib/constants-armory'
 import {
   ARMORY_EVENT, fetchReactors, fetchUnits, latestRev, reactorsOf, stageOf,
   type Reactor, type ReactorState, type Unit,
@@ -102,13 +102,18 @@ function ArmoryInner() {
     }
   }, [units])
 
-  // 격납고: 계열별 묶음 (알려진 순서 → 그 밖 → 계열 없음)
+  // 격납고: 슈트는 계열별 묶음 (알려진 순서 → 그 밖 → 계열 없음), 훈련장은 맨 아래 한 묶음
   const groups = useMemo(() => {
     const order = FAMILIES.map(f => f.label)
-    const fams = [...new Set(units.map(u => u.family ?? ''))]
+    const suits = units.filter(u => u.kind !== 'trainer')
+    const trainers = units.filter(u => u.kind === 'trainer')
+    const fams = [...new Set(suits.map(u => u.family ?? ''))]
       .sort((a, b) => (a === '' ? 1 : 0) - (b === '' ? 1 : 0)
         || (order.indexOf(a) < 0 ? 99 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 99 : order.indexOf(b)))
-    return fams.map(f => ({ family: f, list: units.filter(u => (u.family ?? '') === f) }))
+    const out: { key: string; family: string; trainer: boolean; list: Unit[] }[] =
+      fams.map(f => ({ key: f || '_none', family: f, trainer: false, list: suits.filter(u => (u.family ?? '') === f) }))
+    if (trainers.length) out.push({ key: '_trainer', family: '', trainer: true, list: trainers })
+    return out
   }, [units])
 
   const setTab = (t: Tab) => router.replace(t === 'hangar' ? '/armory' : `/armory?tab=${t}`, { scroll: false })
@@ -174,9 +179,11 @@ function ArmoryInner() {
           : (
             <div className="space-y-7">
               {groups.map(g => (
-                <section key={g.family || '_none'}>
+                <section key={g.key}>
                   <div className="flex items-center gap-2 mb-2.5">
-                    {g.family ? <FamilyChip family={g.family} /> : <span className="text-[11px] text-gray-500">계열 없음</span>}
+                    {g.trainer
+                      ? <span className="text-[11px] font-semibold" style={{ color: KIND_META.trainer.color }}>{KIND_META.trainer.icon} 훈련장 <span className="font-normal text-gray-600">— {KIND_META.trainer.hint}</span></span>
+                      : g.family ? <FamilyChip family={g.family} /> : <span className="text-[11px] text-gray-500">계열 없음</span>}
                     <span className="text-[11px] text-gray-600">{g.list.length}</span>
                     {g.family === CORE_FAMILY && <span className="text-[10px] text-gray-600">— 다른 기체가 꽂히는 공통 부품</span>}
                   </div>

@@ -2,7 +2,7 @@ import { supabase } from './supabase'
 import { signPath } from './storageSign'
 import {
   DIGEST_CHECKS, MAX_FILE_BYTES, SLOT_META, SLOTS,
-  type Slot, type UnitStatus,
+  type Slot, type UnitKind, type UnitStatus,
 } from './constants-armory'
 
 // 병기고 — 데이터 계층
@@ -60,6 +60,7 @@ export interface Unit {
   code: string | null
   name: string
   family: string | null
+  kind: UnitKind            // 슈트 / 훈련장 (armory_kind_migration.sql 전에는 전부 슈트)
   status: UnitStatus
   summary: string | null
   origin_project: string | null
@@ -216,6 +217,7 @@ const toUnit = (u: UnitRow): Unit => {
   const { arm_revisions, arm_unit_notes, ...rest } = u
   return {
     ...rest,
+    kind: rest.kind === 'trainer' ? 'trainer' : 'suit',
     revisions: (arm_revisions ?? []).map(toRev).sort((a, b) =>
       b.made_on.localeCompare(a.made_on) || b.created_at.localeCompare(a.created_at)),
     noteIds: (arm_unit_notes ?? []).map(x => x.note_id),
@@ -240,7 +242,7 @@ export async function fetchUnit(id: string): Promise<Unit | null> {
 
 // ── 기체 ───────────────────────────────────────────────────────────
 export type UnitPatch = Partial<Pick<Unit,
-  'code' | 'name' | 'family' | 'status' | 'summary' | 'origin_project' | 'standards' | 'refs' | 'parent_id' | 'on_core' | 'sort_order'>>
+  'code' | 'name' | 'family' | 'kind' | 'status' | 'summary' | 'origin_project' | 'standards' | 'refs' | 'parent_id' | 'on_core' | 'sort_order'>>
 
 const blank = (s: string | null | undefined) => (s ?? '').trim() || null
 

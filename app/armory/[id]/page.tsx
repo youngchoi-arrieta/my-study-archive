@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
-import { FAMILIES, SLOT_META, SLOTS, STATUS_META, STATUS_ORDER, type Slot, type UnitStatus } from '@/lib/constants-armory'
+import { FAMILIES, KIND_META, KINDS, SLOT_META, SLOTS, STATUS_META, STATUS_ORDER, type Slot, type UnitKind, type UnitStatus } from '@/lib/constants-armory'
 import {
   ARMORY_EVENT, clearSlot, deleteRevision, deleteUnit, fetchReactors, fetchUnit, fetchUnits, filePath, fileName, fmtSize,
   putSlot, reactorLabel, setMount, signedArmoryUrl, signedDownloadUrl, unitLabel, updateRevision, updateUnit,
@@ -35,7 +35,7 @@ const errMsg = (e: unknown) => String((e as { message?: string })?.message ?? e)
 // ── 제원 ────────────────────────────────────────────────────────
 function SpecEditor({ unit, all, onDone }: { unit: Unit; all: Unit[]; onDone: () => void }) {
   const [f, setF] = useState({
-    code: unit.code ?? '', name: unit.name, family: unit.family ?? '', status: unit.status,
+    code: unit.code ?? '', name: unit.name, family: unit.family ?? '', kind: unit.kind, status: unit.status,
     summary: unit.summary ?? '', origin_project: unit.origin_project ?? '', standards: unit.standards ?? '',
     refs: unit.refs ?? '', parent_id: unit.parent_id ?? '', on_core: unit.on_core, sort_order: unit.sort_order,
   })
@@ -44,17 +44,27 @@ function SpecEditor({ unit, all, onDone }: { unit: Unit; all: Unit[]; onDone: ()
   const inp = 'mt-1 w-full bg-gray-950 border border-gray-800 rounded-lg px-2.5 py-1.5 text-sm text-white'
   const save = async () => {
     setBusy(true); setErr('')
-    try { await updateUnit(unit.id, { ...f, parent_id: f.parent_id || null, sort_order: Number(f.sort_order) || 0 }); onDone() }
+    try {
+      // 종류는 바꿨을 때만 보낸다 — armory_kind_migration.sql 을 아직 안 돌렸어도 나머지 저장은 되게
+      const { kind, ...rest } = f
+      await updateUnit(unit.id, { ...rest, ...(kind !== unit.kind ? { kind } : {}), parent_id: f.parent_id || null, sort_order: Number(f.sort_order) || 0 })
+      onDone()
+    }
     catch (e) { setErr(errMsg(e)) } finally { setBusy(false) }
   }
   return (
     <div className="bg-gray-900 rounded-2xl p-4 border border-blue-500/30 grid grid-cols-2 md:grid-cols-4 gap-2">
-      <label className="text-[11px] text-gray-500">번호<input className={inp} value={f.code} onChange={e => setF({ ...f, code: e.target.value })} placeholder="Mk10" /></label>
+      <label className="text-[11px] text-gray-500">번호<input className={inp} value={f.code} onChange={e => setF({ ...f, code: e.target.value })} placeholder="Mk10 · X04 · T07" /></label>
       <label className="text-[11px] text-gray-500 col-span-1 md:col-span-2">이름<input className={inp} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></label>
       <label className="text-[11px] text-gray-500">순서<input type="number" className={inp} value={f.sort_order} onChange={e => setF({ ...f, sort_order: Number(e.target.value) })} /></label>
       <label className="text-[11px] text-gray-500">계열
         <input className={inp} list="arm-fam2" value={f.family} onChange={e => setF({ ...f, family: e.target.value })} />
         <datalist id="arm-fam2">{FAMILIES.map(x => <option key={x.label} value={x.label} />)}</datalist>
+      </label>
+      <label className="text-[11px] text-gray-500">종류
+        <select className={inp} value={f.kind} onChange={e => setF({ ...f, kind: e.target.value as UnitKind })}>
+          {KINDS.map(k => <option key={k} value={k}>{KIND_META[k].icon} {KIND_META[k].label} — {KIND_META[k].hint}</option>)}
+        </select>
       </label>
       <label className="text-[11px] text-gray-500">상태
         <select className={inp} value={f.status} onChange={e => setF({ ...f, status: e.target.value as UnitStatus })}>
@@ -319,7 +329,9 @@ function UnitInner() {
         {/* 머리 */}
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-1"><FamilyChip family={unit.family} /><StatusBadge status={unit.status} />
+            <div className="flex items-center gap-2 mb-1">
+              {unit.kind === 'trainer' && <span className="text-[11px] font-semibold" style={{ color: KIND_META.trainer.color }}>{KIND_META.trainer.icon} 훈련장</span>}
+              <FamilyChip family={unit.family} /><StatusBadge status={unit.status} />
               {unit.on_core && <span className="text-[10px] text-amber-300">⚙ 코어 장착</span>}</div>
             <h1 className="text-3xl font-bold leading-tight">
               {unit.code && <span className="text-gray-400 mr-2">{unit.code}</span>}{unit.name}
