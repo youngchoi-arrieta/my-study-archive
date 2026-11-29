@@ -59,12 +59,14 @@ export function ReactorGlyph({ r, cx, cy, rr, selected, dim, lx = cx, ly, anchor
   onEnter: () => void; onLeave: () => void; onClick: () => void
 }) {
   const nm = r.name.length > 11 ? r.name.slice(0, 10) + '…' : r.name
+  const real = !!r.html_path      // 실체(모델 시험대 HTML)가 있나
   const ty = ly ?? cy + rr + 14
   return (
     <g className="cursor-pointer" opacity={dim ? 0.25 : 1} onMouseEnter={onEnter} onMouseLeave={onLeave} onClick={onClick}>
-      <title>{`${reactorLabel(r)}\n${r.physics ?? ''}\n장착 기체 ${r.unitIds.length}벌`}</title>
-      <circle cx={cx} cy={cy} r={rr + 10} fill="url(#arc-core)" opacity={r.unitIds.length ? 0.9 : 0.35} className="st-pulse" />
-      <circle cx={cx} cy={cy} r={rr} fill="#04131a" stroke="#67e8f9" strokeWidth={selected ? 3 : 1.6} />
+      <title>{`${reactorLabel(r)}\n${r.physics ?? ''}\n장착 기체 ${r.unitIds.length}벌\n${real ? '▶ 모델 시험대 HTML 있음' : '실체 없음 — 아직 각 슈트 안에만 있어요'}`}</title>
+      <circle cx={cx} cy={cy} r={rr + 10} fill="url(#arc-core)" opacity={!r.unitIds.length ? 0.35 : real ? 0.9 : 0.45} className="st-pulse" />
+      <circle cx={cx} cy={cy} r={rr} fill="#04131a" stroke="#67e8f9" strokeWidth={selected ? 3 : 1.6}
+        strokeOpacity={real ? 1 : 0.6} strokeDasharray={real ? undefined : '4 3'} />
       {Array.from({ length: 10 }).map((_, k) => {
         const a = (k / 10) * Math.PI * 2
         return <line key={k} x1={q(cx + Math.cos(a) * (rr - 8))} y1={q(cy + Math.sin(a) * (rr - 8))}

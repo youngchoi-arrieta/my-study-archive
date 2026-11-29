@@ -315,7 +315,7 @@ export default function SkillRing({ units, reactors, selected, onPickReactor }: 
         <span><span className="text-cyan-300">━━</span> ⚛ 장착 — 기체는 장착한 리액터들의 무게중심에 놓여요 (바깥 = 전용, 안쪽 = 공유)</span>
         {hasCore && <span>CORE = 기체 3벌 이상이 쓰고, 가장 많이 쓰이는 리액터의 55% 이상 쓰이는 리액터 (최대 4개)</span>}
         <span><span className="text-[#F0997B]">──▶</span> 계승</span>
-        <span>⚛2 = 리액터 2개 장착</span>
+        <span>⚛2 = 리액터 2개 장착 · 점선 리액터 = 실체(모델 시험대 HTML) 없음</span>
         <span>● 상태: {(['concept', 'building', 'active', 'retired'] as const).map(s => (
           <span key={s} style={{ color: STATUS_META[s].color }}> {STATUS_META[s].label}</span>
         ))}</span>
