@@ -7,7 +7,7 @@ import {
   STAGE_META, digestState, filePath, latestRev, reactorLabel, stageOf,
   type Reactor, type Unit,
 } from '@/lib/armory'
-import { ReactorGlyph, StDefs, StStyle, litOf, type Focus } from './skill-bits'
+import { ReactorGlyph, StDefs, StStyle, litOf, nameLines, type Focus } from './skill-bits'
 
 // 스킬트리 — 아크리액터 → 슈트 → 계승
 // -------------------------------------------------------------------
@@ -206,7 +206,7 @@ export default function SkillTree({ units, reactors, reactorReady, selected, onP
             const c = u.status === 'retired' ? '#6B7280' : tr ? KIND_META.trainer.color : familyColor(u.family)
             const st = r ? STAGE_META[stageOf(r)] : null
             const dg = r ? digestState(r) : null
-            const nm = u.name.length > (tr ? 12 : 13) ? u.name.slice(0, tr ? 11 : 12) + '…' : u.name
+            const nm = nameLines(u.name, tr ? 10 : 11, tr ? 13 : 15)
             const pips: [string, boolean, string][] = [
               ['🦾', !!filePath(r, 'html'), '슈트 (실행 HTML)'],
               ['📦', !!filePath(r, 'zip'), '부품 (소스 zip)'],
@@ -222,11 +222,11 @@ export default function SkillTree({ units, reactors, reactorReady, selected, onP
                 {u.status === 'active' && <rect x={-2} y={-2} width={NW + 4} height={NH + 4} rx={tr ? NH / 2 + 2 : 12} fill={c} opacity={0.18} filter="url(#st-glow)" />}
                 <rect width={NW} height={NH} rx={tr ? NH / 2 : 10} fill={tr ? '#0f1419' : '#0b1220'} stroke={c} strokeWidth={1.6}
                   strokeDasharray={u.status === 'concept' ? '5 4' : undefined} />
-                <text x={ix} y={19} fontSize={14} fontWeight={900} fill={c}>{tr && !u.code ? '🎓' : u.code ?? '—'}</text>
+                <text x={ix} y={19} fontSize={12.5} fontWeight={800} fill={c}>{nm.l1}</text>
                 <text x={NW - ix} y={18} fontSize={9.5} textAnchor="end" fill={STATUS_META[u.status].color}>
                   {u.status === 'concept' ? '🔒 ' : ''}{STATUS_META[u.status].label}
                 </text>
-                <text x={ix} y={36} fontSize={11.5} fill="#E5E7EB">{nm}</text>
+                <text x={ix} y={36} fontSize={10.5} fill={nm.sub ? '#94A3B8' : '#E5E7EB'}>{nm.l2}</text>
                 {pips.map(([icon, on], k) => (
                   <text key={k} x={ix + k * 19} y={54} fontSize={11} opacity={on ? 1 : 0.18}>{icon}</text>
                 ))}

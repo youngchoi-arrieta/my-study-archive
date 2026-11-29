@@ -74,10 +74,12 @@ function UnitCard({ u, reactors }: { u: Unit; reactors: Reactor[] }) {
     <Link href={`/armory/${u.id}`}
       className="group bg-gray-900 hover:bg-gray-800 rounded-2xl p-4 border border-gray-800 hover:border-gray-700 transition flex flex-col gap-2">
       <div className="flex items-start gap-2">
-        <span className="text-2xl font-black leading-none tracking-tight" style={{ color: c }}>{u.code ?? '—'}</span>
-        <div className="ml-auto"><StatusBadge status={u.status} /></div>
+        <p className="text-sm font-bold leading-snug" style={{ color: c }}>{u.name}</p>
+        <div className="ml-auto shrink-0 flex items-center gap-1.5">
+          {u.code && <span className="text-[10px] text-gray-500">{u.code}</span>}
+          <StatusBadge status={u.status} />
+        </div>
       </div>
-      <p className="text-sm font-semibold text-gray-100 leading-snug">{u.name}</p>
       {u.summary && <p className="text-[11px] text-gray-500 leading-snug line-clamp-2">{u.summary}</p>}
       {reactors.length > 0 && (
         <div className="flex flex-wrap gap-1">
