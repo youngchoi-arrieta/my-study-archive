@@ -2,14 +2,18 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { SLOT_META, SLOTS, type Slot } from '@/lib/constants-armory'
 import {
-  createReactor, deleteReactor, linkReactorNote, reactorLabel, setMount, unitLabel, updateReactor,
+  clearReactorSlot, createReactor, deleteReactor, fmtSize, linkReactorNote, putReactorSlot, reactorLabel, setMount,
+  signedArmoryUrl, signedDownloadUrl, unitLabel, updateReactor,
   type Reactor, type Unit,
 } from '@/lib/armory'
+import LabFrame from './LabFrame'
 import NoteLinker from './NoteLinker'
 
 // ⚛ 아크리액터 목록 — 스킬트리 아래
 //   리액터 = 물리모델. 이름 · 무엇을 모델링하나 · 핵심 식, 장착한 슈트, 📘 매뉴얼(서가 노트).
+//   실체 칸: ▶ 모델 시험대 HTML(그 모델 하나만 떼어 돌려 보는 단독 실행본) · 📦 소스 · 📐 노트
 
 const errMsg = (e: unknown) => String((e as { message?: string })?.message ?? e)
 const inp = 'mt-1 w-full bg-gray-950 border border-gray-800 rounded-lg px-2.5 py-1.5 text-sm text-white'
@@ -42,10 +46,66 @@ function ReactorForm({ r, onDone }: { r?: Reactor; onDone: () => void }) {
   )
 }
 
+// ── 실체: 리액터 파일 세 칸 ─────────────────────────────────────────
+const SLOT_LABEL: Record<Slot, string> = { html: '모델 시험대 HTML', zip: '소스 zip', note: '제1원리 노트' }
+const rPath = (r: Reactor, s: Slot) => s === 'html' ? r.html_path : s === 'zip' ? r.zip_path : r.note_path
+const rName = (r: Reactor, s: Slot) => s === 'html' ? r.html_name : s === 'zip' ? r.zip_name : r.note_name
+const rSize = (r: Reactor, s: Slot) => s === 'html' ? r.html_size : s === 'zip' ? r.zip_size : null
+
+function ReactorFiles({ r, running, onRun }: { r: Reactor; running: boolean; onRun: () => void }) {
+  const [busy, setBusy] = useState<Slot | null>(null)
+  const [err, setErr] = useState('')
+  const put = async (s: Slot, f: File | undefined) => {
+    if (!f) return
+    setBusy(s); setErr('')
+    try { await putReactorSlot(r, s, f) } catch (e) { setErr(errMsg(e)) } finally { setBusy(null) }
+  }
+  const open = async (s: Slot) => {
+    const path = rPath(r, s)
+    if (!path) return
+    if (s === 'html') return onRun()
+    const url = s === 'zip' ? await signedDownloadUrl(path, rName(r, s) ?? 'source.zip') : await signedArmoryUrl(path)
+    if (url) window.open(url, '_blank', 'noopener')
+  }
+  return (
+    <div className="bg-gray-900 rounded-2xl p-4 border border-gray-800">
+      <p className="text-sm font-bold mb-1">⚙ 실체</p>
+      <p className="text-[11px] text-gray-500 mb-2">이 물리모델 하나만 떼어 돌려 보는 단독 실행본과 그 소스. 비어 있으면 아직 각 슈트 안에만 들어 있다는 뜻이에요.</p>
+      <ul className="space-y-1.5">
+        {SLOTS.map(s => {
+          const has = !!rPath(r, s)
+          return (
+            <li key={s} className="flex items-center gap-2 text-xs">
+              <span className={has ? '' : 'opacity-30'}>{SLOT_META[s].icon}</span>
+              <span className="w-28 shrink-0 text-gray-400">{SLOT_LABEL[s]}</span>
+              {has ? (
+                <>
+                  <button onClick={() => open(s)} className="truncate text-cyan-200 hover:text-white text-left min-w-0">
+                    {s === 'html' ? (running ? '▼ 닫기' : '▶ 실행') : '열기'} · {rName(r, s)} <span className="text-gray-600">{fmtSize(rSize(r, s))}</span>
+                  </button>
+                  <button title="지우기" onClick={() => { if (confirm(`${SLOT_LABEL[s]} 파일을 지울까요?`)) clearReactorSlot(r, s).catch(e => setErr(errMsg(e))) }}
+                    className="ml-auto text-gray-600 hover:text-red-400 px-1">✕</button>
+                </>
+              ) : <span className="text-gray-600">없음</span>}
+              <label className={`${has ? '' : 'ml-auto'} text-[11px] text-cyan-300 hover:text-cyan-200 cursor-pointer shrink-0`}>
+                {busy === s ? '올리는 중…' : has ? '바꾸기' : '+ 올리기'}
+                <input type="file" accept={SLOT_META[s].accept} className="hidden" disabled={!!busy}
+                  onChange={e => { put(s, e.target.files?.[0]); e.target.value = '' }} />
+              </label>
+            </li>
+          )
+        })}
+      </ul>
+      {err && <p className="text-xs text-red-400 mt-2">{err}</p>}
+    </div>
+  )
+}
+
 function ReactorCard({ r, units, open, onToggle }: { r: Reactor; units: Unit[]; open: boolean; onToggle: () => void }) {
   const [edit, setEdit] = useState(false)
   const [mounting, setMounting] = useState(false)
   const [err, setErr] = useState('')
+  const [running, setRunning] = useState(false)
   const mounted = units.filter(u => r.unitIds.includes(u.id))
   if (edit) return <ReactorForm r={r} onDone={() => setEdit(false)} />
   return (
@@ -56,7 +116,9 @@ function ReactorCard({ r, units, open, onToggle }: { r: Reactor; units: Unit[]; 
           <p className="text-sm font-bold text-cyan-100">{reactorLabel(r)}</p>
           {r.physics && <p className="text-[11px] text-gray-400 leading-snug">{r.physics}</p>}
         </div>
-        <span className="text-[11px] text-gray-500 shrink-0">🦾 {mounted.length}벌 · 📘 {r.noteIds.length}</span>
+        <span className="text-[11px] text-gray-500 shrink-0">
+          <span className={r.html_path ? 'text-cyan-300' : 'text-gray-600'}>{r.html_path ? '▶ 시험대' : '실체 없음'}</span> · 🦾 {mounted.length}벌 · 📘 {r.noteIds.length}
+        </span>
       </button>
       {open && (
         <div className="px-4 pb-4 grid md:grid-cols-2 gap-3">
@@ -64,6 +126,7 @@ function ReactorCard({ r, units, open, onToggle }: { r: Reactor; units: Unit[]; 
             {r.equations && (
               <pre className="text-[12px] text-cyan-100/90 bg-gray-950 border border-gray-800 rounded-xl p-3 whitespace-pre-wrap font-mono">{r.equations}</pre>
             )}
+            <ReactorFiles r={r} running={running} onRun={() => setRunning(v => !v)} />
             <div className="bg-gray-900 rounded-2xl p-4 border border-gray-800">
               <div className="flex items-center gap-2 mb-2">
                 <p className="text-sm font-bold flex-1">🦾 장착한 슈트</p>
@@ -102,6 +165,9 @@ function ReactorCard({ r, units, open, onToggle }: { r: Reactor; units: Unit[]; 
           </div>
           <NoteLinker noteIds={r.noteIds} title="📘 매뉴얼 (제1원리 노트 · 설계도)" empty="서가 노트를 매뉴얼로 이어 두세요."
             onToggle={(noteId, on) => linkReactorNote(r.id, noteId, on)} />
+          {running && r.html_path && (
+            <div className="md:col-span-2"><LabFrame path={r.html_path} title={`${reactorLabel(r)} — 모델 시험대`} /></div>
+          )}
         </div>
       )}
     </div>

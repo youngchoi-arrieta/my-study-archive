@@ -23,12 +23,12 @@ const MX = 130, MT = 74          // 좌우 여백(리액터 이름표), 위 여�
 const BAND_GAP = 56, BAND_ROW = BH + 14, BAND_COL = BW + 14
 const RRC = 30                   // 코어 리액터 반지름 (크게)
 
-// 코어 리액터 고르기: 장착 기체가 3벌 이상이고, 가장 많이 쓰이는 리액터의 60% 이상. 최대 4개.
+// 코어 리액터 고르기: 장착 기체가 3벌 이상이고, 가장 많이 쓰이는 리액터의 55% 이상. 최대 4개.
 // 리액터가 5개 미만이면 두 겹으로 나누지 않는다.
 function pickCore(rs: Reactor[]): Set<string> {
   if (rs.length < 5) return new Set()
   const max = Math.max(...rs.map(r => r.unitIds.length))
-  return new Set([...rs].filter(r => r.unitIds.length >= 3 && r.unitIds.length >= 0.6 * max)
+  return new Set([...rs].filter(r => r.unitIds.length >= 3 && r.unitIds.length >= 0.55 * max)
     .sort((a, b) => b.unitIds.length - a.unitIds.length).slice(0, 4).map(r => r.id))
 }
 
@@ -313,9 +313,9 @@ export default function SkillRing({ units, reactors, selected, onPickReactor }: 
 
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-gray-500">
         <span><span className="text-cyan-300">━━</span> ⚛ 장착 — 기체는 장착한 리액터들의 무게중심에 놓여요 (바깥 = 전용, 안쪽 = 공유)</span>
-        {hasCore && <span>CORE = 기체 3벌 이상이 쓰고, 가장 많이 쓰이는 리액터의 60% 이상 쓰이는 리액터 (최대 4개)</span>}
+        {hasCore && <span>CORE = 기체 3벌 이상이 쓰고, 가장 많이 쓰이는 리액터의 55% 이상 쓰이는 리액터 (최대 4개)</span>}
         <span><span className="text-[#F0997B]">──▶</span> 계승</span>
-        <span>⚛2 = 리액터 2개 장착</span>
+        <span>⚛2 = 리액터 2개 장착 · 점선 리액터 = 실체(모델 시험대 HTML) 없음</span>
         <span>● 상태: {(['concept', 'building', 'active', 'retired'] as const).map(s => (
           <span key={s} style={{ color: STATUS_META[s].color }}> {STATUS_META[s].label}</span>
         ))}</span>

@@ -434,6 +434,10 @@ export interface Reactor {
   updated_at: string
   unitIds: string[]
   noteIds: string[]
+  // 실체 — armory_reactor_files_migration.sql 전에는 undefined
+  html_path?: string | null; html_name?: string | null; html_size?: number | null
+  zip_path?: string | null;  zip_name?: string | null;  zip_size?: number | null
+  note_path?: string | null; note_name?: string | null
 }
 export interface ReactorState { ready: boolean; error: string; reactors: Reactor[] }
 
@@ -487,7 +491,36 @@ export async function updateReactor(id: string, patch: ReactorPatch) {
   changed()
 }
 
+// 리액터 파일 칸 — ▶ 모델 시험대 HTML · 📦 소스 zip · 📐 노트 PDF
+const reactorPath = (id: string, slot: Slot) =>
+  `reactors/${id}/${slot === 'html' ? 'bench.html' : slot === 'zip' ? 'source.zip' : 'note.pdf'}`
+
+export async function putReactorSlot(r: Pick<Reactor, 'id'>, slot: Slot, file: File) {
+  if (file.size > MAX_FILE_BYTES) throw new Error('50MB 보다 큰 파일은 올릴 수 없어요.')
+  if (!SLOT_META[slot].ext.test(file.name)) throw new Error(`${SLOT_META[slot].label} 칸에는 ${SLOT_META[slot].accept} 파일만 올려요.`)
+  const path = reactorPath(r.id, slot)
+  const up = await supabase.storage.from(ARMORY_BUCKET).upload(path, file, { contentType: CONTENT_TYPE[slot], upsert: true })
+  if (up.error) throw up.error
+  const patch: Record<string, unknown> = { [`${slot}_path`]: path, [`${slot}_name`]: file.name, updated_at: new Date().toISOString() }
+  if (slot !== 'note') patch[`${slot}_size`] = file.size
+  const { data, error } = await supabase.from('arm_reactors').update(patch).eq('id', r.id).select('id')
+  if (error) throw new Error(`${error.message} — supabase/armory_reactor_files_migration.sql 을 먼저 실행했는지 확인해 주세요.`)
+  if (!data?.length) throw new Error('리액터에 파일을 붙이지 못했어요. 로그인 상태를 확인해 주세요.')
+  changed()
+}
+
+export async function clearReactorSlot(r: Reactor, slot: Slot) {
+  const path = slot === 'html' ? r.html_path : slot === 'zip' ? r.zip_path : r.note_path
+  if (path) await supabase.storage.from(ARMORY_BUCKET).remove([path])
+  const patch: Record<string, unknown> = { [`${slot}_path`]: null, [`${slot}_name`]: null }
+  if (slot !== 'note') patch[`${slot}_size`] = null
+  const { error } = await supabase.from('arm_reactors').update(patch).eq('id', r.id)
+  if (error) throw error
+  changed()
+}
+
 export async function deleteReactor(id: string) {
+  await supabase.storage.from(ARMORY_BUCKET).remove(SLOTS.map(s => reactorPath(id, s)))
   const { data, error } = await supabase.from('arm_reactors').delete().eq('id', id).select('id')
   if (error) throw error
   if (!data?.length) throw new Error('리액터를 지우지 못했어요.')
