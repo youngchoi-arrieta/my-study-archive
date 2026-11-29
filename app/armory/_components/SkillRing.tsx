@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { KIND_META, STATUS_META, familyColor } from '@/lib/constants-armory'
 import { STAGE_META, filePath, latestRev, stageOf, type Reactor, type Unit } from '@/lib/armory'
-import { ReactorGlyph, StDefs, StStyle, litOf, q, type Focus } from './skill-bits'
+import { ReactorGlyph, StDefs, StStyle, litOf, nameLines, q, type Focus } from './skill-bits'
 
 // 스킬트리 — 원형 보기 (무게중심 배치)
 // -------------------------------------------------------------------
@@ -197,7 +197,7 @@ export default function SkillRing({ units, reactors, selected, onPickReactor }: 
               <circle cx={cx} cy={cy} r={q(CD)} fill="url(#arc-core)" opacity={0.12} />
               <circle cx={cx} cy={cy} r={q(CD)} fill="none" stroke="#67e8f9" strokeOpacity={0.3} strokeDasharray="2 5" />
               {RC > 0 && <circle cx={cx} cy={cy} r={q(RC)} fill="none" stroke="#67e8f9" strokeOpacity={0.35} strokeWidth={1.4} />}
-              <text x={cx} y={q(cy - CD - 6)} fontSize={10} fontWeight={700} textAnchor="middle" fill="#22d3ee" letterSpacing={4}>CORE</text>
+              <text x={cx} y={q(cy - CD + 13)} fontSize={9} fontWeight={700} textAnchor="middle" fill="#22d3ee" letterSpacing={4}>CORE</text>
             </g>
           ) : (
             <g>
@@ -281,7 +281,7 @@ export default function SkillRing({ units, reactors, selected, onPickReactor }: 
             const tr = u.kind === 'trainer'
             const c = u.status === 'retired' ? '#6B7280' : tr ? KIND_META.trainer.color : familyColor(u.family)
             const ix = tr ? 16 : 9
-            const nm = u.name.length > 9 ? u.name.slice(0, 8) + '…' : u.name
+            const nm = nameLines(u.name, 8, 10)
             const st = rv ? STAGE_META[stageOf(rv)] : null
             const nMount = ring.filter(r => r.unitIds.includes(u.id)).length
             const base = u.status === 'concept' ? 0.6 : u.status === 'retired' ? 0.45 : 1
@@ -300,10 +300,10 @@ export default function SkillRing({ units, reactors, selected, onPickReactor }: 
                 {u.status === 'active' && <rect x={-2} y={-2} width={BW + 4} height={BH + 4} rx={tr ? BH / 2 + 2 : 10} fill={c} opacity={0.2} filter="url(#st-glow)" />}
                 <rect width={BW} height={BH} rx={tr ? BH / 2 : 8} fill={tr ? '#0f1419' : '#0b1220'} stroke={c} strokeWidth={1.5}
                   strokeDasharray={u.status === 'concept' ? '4 3' : undefined} />
-                <text x={ix} y={17} fontSize={12.5} fontWeight={900} fill={c}>{u.code ?? (tr ? '🎓' : '—')}</text>
-                <circle cx={BW - ix} cy={13} r={3.2} fill={STATUS_META[u.status].color} />
-                {nMount > 1 && <text x={BW - ix - 8} y={17} fontSize={9} textAnchor="end" fill="#67e8f9">⚛{nMount}</text>}
-                <text x={ix} y={33} fontSize={10.5} fill="#E5E7EB">{nm}</text>
+                <text x={ix} y={17} fontSize={11.5} fontWeight={800} fill={c}>{nm.l1}</text>
+                <circle cx={BW - ix + 2} cy={12} r={3} fill={STATUS_META[u.status].color} />
+                <text x={ix} y={32} fontSize={10} fill={nm.sub ? '#94A3B8' : '#E5E7EB'}>{nm.l2}</text>
+                {nMount > 1 && <text x={BW - ix + 4} y={32} fontSize={9} textAnchor="end" fill="#67e8f9">⚛{nMount}</text>}
                 {st && <rect x={ix} y={BH - 4} width={BW - 2 * ix} height={2} rx={1} fill={st.color} opacity={0.8} />}
               </g>
             )

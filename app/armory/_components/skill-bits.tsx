@@ -77,6 +77,21 @@ export function ReactorGlyph({ r, cx, cy, rr, selected, dim, lx = cx, ly, anchor
   )
 }
 
+// 배지용 이름 두 줄 — 번호 대신 이름이 주인공
+//   본이름 = ' · ' 또는 ' — ' 앞부분. 본이름이 첫 줄에 안 들어가면 낱말 단위로 둘째 줄로 넘기고,
+//   본이름이 짧으면 둘째 줄에 덧붙인 설명(· 뒷부분)을 흐리게 쓴다.
+export function nameLines(name: string, a: number, b: number): { l1: string; l2: string; sub: boolean } {
+  const cut = (t: string, n: number) => t.length > n ? t.slice(0, n - 1) + '…' : t
+  const parts = name.split(/\s+[·—]\s+/)
+  const main = parts[0].trim(), rest = parts.slice(1).join(' · ')
+  if (main.length <= a) return { l1: main, l2: cut(rest, b), sub: true }
+  const words = main.split(/\s+/)
+  let l1 = ''
+  while (words.length && (l1 ? l1 + ' ' + words[0] : words[0]).length <= a) l1 = l1 ? l1 + ' ' + words.shift() : words.shift()!
+  if (!l1) return { l1: cut(main, a), l2: cut(main.slice(a - 1), b), sub: false }
+  return { l1, l2: cut(words.join(' '), b), sub: false }
+}
+
 export function StStyle() {
   return (
     <style>{`
