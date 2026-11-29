@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { CORE_FAMILY, FAMILIES, familyColor } from '@/lib/constants-armory'
+import { CORE_FAMILY, FAMILIES, KIND_META, familyColor } from '@/lib/constants-armory'
 import {
   ARMORY_EVENT, fetchReactors, fetchUnits, latestRev, reactorsOf, stageOf,
   type Reactor, type ReactorState, type Unit,
@@ -12,6 +12,7 @@ import { FamilyChip, SlotDots, StageChip, StatusBadge } from './_components/bits
 import IntakeModal from './_components/IntakeModal'
 import ReactorPanel from './_components/ReactorPanel'
 import ReleaseLedger from './_components/ReleaseLedger'
+import SkillRing from './_components/SkillRing'
 import SkillTree from './_components/SkillTree'
 import SuitEmblem from './_components/SuitEmblem'
 
@@ -31,6 +32,40 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'lineage', label: '⚛ 스킬트리' },
   { key: 'ledger', label: '🚚 출고 대장' },
 ]
+
+// 스킬트리: ◎ 원형(리액터 중심 무게중심 배치) / ☰ 목록(계열 레인) — 고른 보기는 이 브라우저에 기억
+const VIEW_KEY = 'armory-skill-view'
+function SkillView({ units, rx, picked, onPick }: {
+  units: Unit[]; rx: ReactorState; picked: string | null; onPick: (id: string | null) => void
+}) {
+  // 데이터를 불러온 뒤(브라우저에서만) 그려지는 부분이라 처음 값으로 바로 읽어도 된다
+  const [view, setView] = useState<'ring' | 'lanes'>(() => {
+    try { return localStorage.getItem(VIEW_KEY) === 'lanes' ? 'lanes' : 'ring' } catch { return 'ring' }
+  })
+  const pick = (v: 'ring' | 'lanes') => { setView(v); try { localStorage.setItem(VIEW_KEY, v) } catch { /* 저장소 막힘 */ } }
+  const canRing = rx.ready && rx.reactors.length > 0
+  const ring = canRing && view === 'ring'
+  return (
+    <div className="space-y-2">
+      {canRing && (
+        <div className="flex gap-1 text-xs">
+          {([['ring', '◎ 원형'], ['lanes', '☰ 목록']] as const).map(([k, l]) => (
+            <button key={k} onClick={() => pick(k)}
+              className={`px-2.5 py-1 rounded-lg ${view === k ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/40' : 'bg-gray-900 text-gray-400 hover:text-gray-200 border border-gray-800'}`}>
+              {l}
+            </button>
+          ))}
+          <span className="ml-2 self-center text-[11px] text-gray-600">
+            {ring ? '리액터를 누르면 그 장착 기체가 밝아져요' : '리액터를 누르면 그 장착 기체만 남아요 · 계승은 왼→오'}
+          </span>
+        </div>
+      )}
+      {ring
+        ? <SkillRing units={units} reactors={rx.reactors} selected={picked} onPickReactor={onPick} />
+        : <SkillTree units={units} reactors={rx.reactors} reactorReady={rx.ready} selected={picked} onPickReactor={onPick} />}
+    </div>
+  )
+}
 
 function UnitCard({ u, reactors }: { u: Unit; reactors: Reactor[] }) {
   const r = latestRev(u)
@@ -102,13 +137,18 @@ function ArmoryInner() {
     }
   }, [units])
 
-  // 격납고: 계열별 묶음 (알려진 순서 → 그 밖 → 계열 없음)
+  // 격납고: 슈트는 계열별 묶음 (알려진 순서 → 그 밖 → 계열 없음), 훈련장은 맨 아래 한 묶음
   const groups = useMemo(() => {
     const order = FAMILIES.map(f => f.label)
-    const fams = [...new Set(units.map(u => u.family ?? ''))]
+    const suits = units.filter(u => u.kind !== 'trainer')
+    const trainers = units.filter(u => u.kind === 'trainer')
+    const fams = [...new Set(suits.map(u => u.family ?? ''))]
       .sort((a, b) => (a === '' ? 1 : 0) - (b === '' ? 1 : 0)
         || (order.indexOf(a) < 0 ? 99 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 99 : order.indexOf(b)))
-    return fams.map(f => ({ family: f, list: units.filter(u => (u.family ?? '') === f) }))
+    const out: { key: string; family: string; trainer: boolean; list: Unit[] }[] =
+      fams.map(f => ({ key: f || '_none', family: f, trainer: false, list: suits.filter(u => (u.family ?? '') === f) }))
+    if (trainers.length) out.push({ key: '_trainer', family: '', trainer: true, list: trainers })
+    return out
   }, [units])
 
   const setTab = (t: Tab) => router.replace(t === 'hangar' ? '/armory' : `/armory?tab=${t}`, { scroll: false })
@@ -164,8 +204,7 @@ function ArmoryInner() {
             </div>
           ) : tab === 'lineage' ? (
             <div className="space-y-6">
-              <SkillTree units={units} reactors={rx.reactors} reactorReady={rx.ready}
-                selected={picked} onPickReactor={pickReactor} />
+              <SkillView units={units} rx={rx} picked={picked} onPick={pickReactor} />
               <ReactorPanel reactors={rx.reactors} units={units} ready={rx.ready} error={rx.error}
                 selected={picked} onSelect={pickReactor} />
             </div>
@@ -174,9 +213,11 @@ function ArmoryInner() {
           : (
             <div className="space-y-7">
               {groups.map(g => (
-                <section key={g.family || '_none'}>
+                <section key={g.key}>
                   <div className="flex items-center gap-2 mb-2.5">
-                    {g.family ? <FamilyChip family={g.family} /> : <span className="text-[11px] text-gray-500">계열 없음</span>}
+                    {g.trainer
+                      ? <span className="text-[11px] font-semibold" style={{ color: KIND_META.trainer.color }}>{KIND_META.trainer.icon} 훈련장 <span className="font-normal text-gray-600">— {KIND_META.trainer.hint}</span></span>
+                      : g.family ? <FamilyChip family={g.family} /> : <span className="text-[11px] text-gray-500">계열 없음</span>}
                     <span className="text-[11px] text-gray-600">{g.list.length}</span>
                     {g.family === CORE_FAMILY && <span className="text-[10px] text-gray-600">— 다른 기체가 꽂히는 공통 부품</span>}
                   </div>

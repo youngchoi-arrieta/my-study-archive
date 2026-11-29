@@ -29,6 +29,16 @@ export const familyColor = (f: string | null | undefined) =>
   FAMILIES.find(x => x.label === (f ?? '').trim())?.color ?? FAMILY_FALLBACK
 export const CORE_FAMILY = '코어'
 
+// 종류 — 슈트(테스트베드)와 훈련장(교재)을 나눈다. Drive 02_실험실 의 10_기체 / 20_훈련장 과 같은 구분
+//   슈트:   시나리오·판정 기준이 있어 무언가를 시험하거나 운전한다   (번호 Mk·X)
+//   훈련장: 개념을 손으로 돌려 보며 이해하는 게 목적                 (번호 T)
+export type UnitKind = 'suit' | 'trainer'
+export const KIND_META: Record<UnitKind, { label: string; icon: string; color: string; hint: string }> = {
+  suit:    { label: '슈트',   icon: '🦾', color: '#67e8f9', hint: '테스트베드 — 시험·운전 (Mk·X)' },
+  trainer: { label: '훈련장', icon: '🎓', color: '#94A3B8', hint: '교재 — 개념 익히기 (T)' },
+}
+export const KINDS: UnitKind[] = ['suit', 'trainer']
+
 // 소화 체크 — 다 채워야 출고할 수 있다
 //   auto 가 있는 항목은 파일 유무로 자동 판정 (손으로 못 끔)
 export interface DigestCheck {
