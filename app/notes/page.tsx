@@ -9,6 +9,7 @@ import TagManager from './_components/TagManager'
 import TagChip from './_components/TagChip'
 import BookCover from './_components/BookCover'
 import ReaderPanel from './_components/ReaderPanel'
+import ExportPanel from './_components/ExportPanel'
 
 // ───────────────────────────────────────────────────────────────
 //  서가 — /notes
@@ -50,6 +51,7 @@ function Shelf() {
   const setView = (v: View) => { setViewState(v); try { localStorage.setItem(VIEW_KEY, v) } catch {} }
   const [editTags, setEditTags] = useState(() => params.get('edit') === 'tags')
   const [showUpload, setShowUpload] = useState(false)
+  const [showExport, setShowExport] = useState(false)
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
   const tagBoxRef = useRef<HTMLDivElement>(null)
@@ -168,15 +170,26 @@ function Shelf() {
             <h1 className="text-xl font-bold">서가</h1>
             <span className="text-xs text-gray-600">{allNotes.length}권</span>
           </div>
-          <button onClick={() => setShowUpload(v => !v)}
-            className={`text-xs font-semibold rounded-lg px-3 py-1.5 transition ${showUpload ? 'bg-gray-800 text-gray-300' : 'bg-blue-600 hover:bg-blue-500'}`}>
-            {showUpload ? '닫기' : '+ PDF 올리기'}
-          </button>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setShowExport(v => !v)} disabled={!allNotes.length}
+              className={`text-xs font-semibold rounded-lg px-3 py-1.5 transition disabled:opacity-40 ${showExport ? 'bg-gray-800 text-gray-300' : 'bg-gray-800 hover:bg-gray-700 text-gray-200'}`}>
+              {showExport ? '닫기' : '⬇ 내보내기'}
+            </button>
+            <button onClick={() => setShowUpload(v => !v)}
+              className={`text-xs font-semibold rounded-lg px-3 py-1.5 transition ${showUpload ? 'bg-gray-800 text-gray-300' : 'bg-blue-600 hover:bg-blue-500'}`}>
+              {showUpload ? '닫기' : '+ PDF 올리기'}
+            </button>
+          </div>
         </div>
         <p className="text-gray-600 text-[11px] mb-4">생각은 대화에서 정리하고, 여기에는 결과만 꽂아둔다</p>
 
         {err && <p className="text-xs text-red-400 mb-3">불러오지 못했어요: {err}<br />
           <span className="text-gray-500">supabase/notes_migration.sql 을 아직 실행하지 않았다면 먼저 실행해 주세요.</span></p>}
+
+        {showExport && (
+          <ExportPanel all={allNotes} visible={visible} filtered={!!debounced.trim() || selected.length > 0}
+            tags={tags} onClose={() => setShowExport(false)} />
+        )}
 
         {(showUpload || (!loading && !allNotes.length && !err)) && (
           <div className="mb-5">
