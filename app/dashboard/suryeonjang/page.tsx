@@ -7,6 +7,7 @@ import {
   loadExamFiles, parseCsv, catalogToRow, upsertCatalog, relPathOf,
   shouldUpload, uploadExamFile, openExamFile, gridColumn,
 } from '@/lib/examFiles'
+import { denkenSolveHref } from '@/lib/suryeonjangDenken'
 
 // 전기직 수련장
 // -------------------------------------------------------------------
@@ -119,9 +120,17 @@ export default function SuryeonjangPage() {
   }
 
   // ── 렌더 ──────────────────────────────────────────────────────────
-  const nameCell = (f: ExamFile) => f.storage_path
-    ? <button onClick={() => open(f)} className="text-blue-400 hover:underline text-left">{f.name}</button>
-    : <span className="text-gray-400" title={`구드: 03_공부\\전기직 수련장\\${f.path}`}>{f.name} <span className="text-[10px] text-gray-600">구드</span></span>
+  const nameCell = (f: ExamFile) => {
+    const solve = denkenSolveHref(f)
+    return (
+      <>
+        {f.storage_path
+          ? <button onClick={() => open(f)} className="text-blue-400 hover:underline text-left">{f.name}</button>
+          : <span className="text-gray-400" title={`구드: 03_공부\\전기직 수련장\\${f.path}`}>{f.name} <span className="text-[10px] text-gray-600">구드</span></span>}
+        {solve && <Link href={solve} className="ml-2 text-[10px] text-emerald-400 hover:text-white whitespace-nowrap">풀기 →</Link>}
+      </>
+    )
+  }
 
   const listView = (
     <>
