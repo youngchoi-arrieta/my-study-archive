@@ -135,6 +135,10 @@ export default function CertsPage() {
             <p className="text-gray-500 text-sm">진행 중 · 예정 · 취득 — 상태로 관리하는 시험 허브</p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            <Link href="/dashboard/suryeonjang"
+              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-950 text-blue-300 ring-1 ring-blue-600/40 hover:text-white transition">
+              ⚡ 전기직 수련장
+            </Link>
             <Link href="/dashboard/achievements"
               className="px-3 py-1.5 rounded-lg text-xs font-bold bg-gray-900 text-gray-400 hover:text-white transition">
               🏅 해낸 것들
