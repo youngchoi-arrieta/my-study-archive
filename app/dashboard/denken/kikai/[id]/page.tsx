@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
+import { useSuryeonjangPdfs, SuryeonjangBadge } from '@/lib/suryeonjangDenken'
 import { PROBLEM_TYPE_META, PROBLEM_TYPE_ORDER, type ProblemType } from '@/lib/constants-textbook'
 import {
   KIKAI_EXAMS,
@@ -325,6 +326,10 @@ export default function KikaiExamPage() {
   const [previewUrl, setPreviewUrl]       = useState<string | null>(null)
   const [answerUrl, setAnswerUrl]         = useState('')
   const [answerPreviewUrl, setAnswerPreviewUrl] = useState<string | null>(null)
+  // 수동 URL이 없으면 수련장(exams 버킷) PDF로 대신 연다
+  const sj = useSuryeonjangPdfs(examId, '機械')
+  const qSrc = previewUrl ?? sj.question
+  const aSrc = answerPreviewUrl ?? sj.answer
   const [pdfTab, setPdfTab]               = useState<'question' | 'answer'>('question')
   const [activeQ, setActiveQ] = useState<number>(1)
   const [listMode, setListMode] = useState<'review' | 'memo'>('review')
@@ -757,23 +762,24 @@ export default function KikaiExamPage() {
           {/* PDF 영역 */}
           <div className="flex-1 relative">
             {/* Both iframes stay mounted; toggle visibility so PDF state persists */}
-            {previewUrl && (
-              <iframe src={previewUrl} className="absolute inset-0 w-full h-full border-0"
+            {qSrc && (
+              <iframe src={qSrc} className="absolute inset-0 w-full h-full border-0"
                 allow="autoplay"
                 style={{ display: pdfTab === 'question' ? 'block' : 'none' }} />
             )}
-            {answerPreviewUrl && (
-              <iframe src={answerPreviewUrl} className="absolute inset-0 w-full h-full border-0"
+            {aSrc && (
+              <iframe src={aSrc} className="absolute inset-0 w-full h-full border-0"
                 allow="autoplay"
                 style={{ display: pdfTab === 'answer' ? 'block' : 'none' }} />
             )}
-            {pdfTab === 'question' && !previewUrl && (
+            <SuryeonjangBadge show={(pdfTab === 'question' && !previewUrl && !!qSrc) || (pdfTab === 'answer' && !answerPreviewUrl && !!aSrc)} />
+            {pdfTab === 'question' && !qSrc && (
               <div className="flex flex-col items-center justify-center h-full gap-4 text-gray-700">
                 <div className="text-5xl opacity-30">📄</div>
                 <p className="text-sm text-gray-600">문제지 PDF URL을 입력하세요</p>
               </div>
             )}
-            {pdfTab === 'answer' && !answerPreviewUrl && (
+            {pdfTab === 'answer' && !aSrc && (
               <div className="flex flex-col items-center justify-center h-full gap-4 text-gray-700">
                 <div className="text-5xl opacity-30">✅</div>
                 <p className="text-sm text-gray-600">정답지 PDF URL을 입력하세요</p>

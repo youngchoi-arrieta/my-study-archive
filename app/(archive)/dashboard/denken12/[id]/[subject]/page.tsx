@@ -15,6 +15,7 @@ import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { loadExamDoc, saveExamAnswerUrl, phaseOfSubject } from '@/lib/examDocs'
+import { useSuryeonjangPdfs, SuryeonjangBadge } from '@/lib/suryeonjangDenken'
 import DenkenMemoEditor from '@/app/components/DenkenMemoEditor'
 import { PastPaperChip } from '@/app/components/PastPaperBar'
 import { cycleReview, REVIEW_META, type ReviewState } from '@/lib/constants-denken-review'
@@ -177,6 +178,10 @@ export default function Denken12SolvePage() {
   const [selectedQ, setSelectedQ] = useState<number | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [answerPreviewUrl, setAnswerPreviewUrl] = useState<string | null>(null)
+  // 수동 URL이 없으면 수련장(exams 버킷) PDF로 대신 연다
+  const sj = useSuryeonjangPdfs(examId, subject)
+  const qSrc = previewUrl ?? sj.question
+  const aSrc = answerPreviewUrl ?? sj.answer
   const [pdfTab, setPdfTab]     = useState<'question' | 'answer' | 'solution'>('question')
   const [solutionUrl, setSolutionUrl] = useState('')
   const [solutionPreviewUrl, setSolutionPreviewUrl] = useState<string | null>(null)
@@ -540,14 +545,15 @@ export default function Denken12SolvePage() {
             </>)}
           </div>
           <div className="flex-1 relative">
-            {previewUrl && (
-              <iframe src={previewUrl} className="absolute inset-0 w-full h-full border-0" allow="autoplay"
+            {qSrc && (
+              <iframe src={qSrc} className="absolute inset-0 w-full h-full border-0" allow="autoplay"
                 style={{ display: pdfTab === 'question' ? 'block' : 'none' }} />
             )}
-            {answerPreviewUrl && (
-              <iframe src={answerPreviewUrl} className="absolute inset-0 w-full h-full border-0" allow="autoplay"
+            {aSrc && (
+              <iframe src={aSrc} className="absolute inset-0 w-full h-full border-0" allow="autoplay"
                 style={{ display: pdfTab === 'answer' ? 'block' : 'none' }} />
             )}
+            <SuryeonjangBadge show={(pdfTab === 'question' && !previewUrl && !!qSrc) || (pdfTab === 'answer' && !answerPreviewUrl && !!aSrc)} />
             {solutionPreviewUrl && (
               <iframe src={solutionPreviewUrl} className="absolute inset-0 w-full h-full border-0" allow="autoplay"
                 style={{ display: pdfTab === 'solution' ? 'block' : 'none' }} />
@@ -556,11 +562,11 @@ export default function Denken12SolvePage() {
               <EmptyPane icon="✍️" text="내가 만든 풀이 PDF URL을 입력하세요"
                 hint="記述式은 標準解答만으로 부족하니 직접 만든 답안을 여기에" />
             )}
-            {pdfTab === 'question' && !previewUrl && (
+            {pdfTab === 'question' && !qSrc && (
               <EmptyPane icon="📄" text="문제지 PDF URL을 입력하세요"
                 hint="shiken.or.jp → 電気主任技術者 → 問題と解答" />
             )}
-            {pdfTab === 'answer' && !answerPreviewUrl && (
+            {pdfTab === 'answer' && !aSrc && (
               <EmptyPane icon="✅" text={`${niji ? '二次 標準解答' : '一次 解答'} PDF URL을 입력하세요`}
                 hint={`한 번 넣으면 이 회차 ${niji ? '二次 2과목' : '一次 4과목'} 전부에서 열립니다`} />
             )}
