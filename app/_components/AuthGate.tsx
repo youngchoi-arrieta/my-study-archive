@@ -13,6 +13,9 @@ import QuickCapture from './QuickCapture'
 // 기존 화면 코드는 고칠 필요가 없다.
 
 const PUBLIC_PATHS = ['/login']
+// 오프라인에서도 열려야 하는 화면 — 로그인 확인(네트워크)을 기다리지 않는다.
+// 서버 데이터를 안 쓰고 기기 안 저장소만 쓰는 화면만 넣을 것. (/studio: lib/studio-db.ts)
+const OFFLINE_PATHS = ['/studio']
 
 export default function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
@@ -20,7 +23,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [ready, setReady] = useState(false)
 
-  const isPublic = PUBLIC_PATHS.includes(pathname)
+  const isPublic = PUBLIC_PATHS.includes(pathname) || OFFLINE_PATHS.some(p => pathname === p || pathname.startsWith(p + '/'))
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
