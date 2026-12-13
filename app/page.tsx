@@ -23,6 +23,7 @@ const ZONES: Zone[] = [
     key: 'work', emoji: '🏢', title: '일', desc: '지금 가장 깊게 들어가 있는 곳', color: '#5DCAA5',
     items: [
       { href: '/armory', emoji: '🛡', label: '병기고', desc: 'MIL·SIL 기체 · 스킬트리 · 출고' },
+      { href: '/studio', emoji: '🎓', label: '셀프온보딩 스튜디오', desc: '태블릿 · 기기 안 저장 · 오프라인' },
       { href: '/dashboard/company', emoji: '🏢', label: '회사생활', desc: '원칙 리마인더 · 위생 체크 · 저녁 삼분법' },
       { href: '/notes', emoji: '📚', label: '서가', desc: '클로드와 정리한 PDF 노트' },
     ],
