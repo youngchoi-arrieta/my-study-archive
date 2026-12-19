@@ -1,21 +1,20 @@
 'use client'
 
 import Link from 'next/link'
-import TodayBoard from './_components/TodayBoard'
 import ShelfBlock from './_components/ShelfBlock'
 
 // 홈 = 중앙사령탑
 // -------------------------------------------------------------------
 // 2026-11-28 재편: 지금 실제로 쓰는 것 기준 4구역 + 보관함.
 //
-//   오늘 · 서가 · 일정 띠   → 매일 여는 것 (그대로)
+//   서가 · 일정 띠          → 매일 여는 것 (오늘 칸은 2026-12-19 에 뺐다)
 //   🏢 일     병기고 · 회사생활 · 서가
 //   🧭 해자   연구 · 찬란한 무용함 · 레퍼런스  (회사 밖 학회·논문 축 — 앞으로 커질 곳)
-//   📝 시험   자격증 · 덴켄 · 교재 · JLPT · 플래시카드  (최소 유지)
+//   📝 시험   오늘의 수련 · 자격증(덴켄 · 교재 · JLPT) · 플래시카드  (최소 유지)
 //   🌱 생활   Life Ops · Familia
 //   🗄 보관함 끝났거나 멈춘 것 (/archive). 코드는 app/(archive)/ 로 옮겼지만 주소는 그대로.
 
-interface Item { href: string; emoji: string; label: string; desc?: string }
+interface Item { href: string; emoji: string; label: string; desc?: string; sub?: { href: string; label: string }[] }
 interface Zone { key: string; emoji: string; title: string; desc: string; color: string; items: Item[] }
 
 const ZONES: Zone[] = [
@@ -39,10 +38,13 @@ const ZONES: Zone[] = [
   {
     key: 'exam', emoji: '📝', title: '시험', desc: '남은 것만 최소로', color: '#85B7EB',
     items: [
-      { href: '/dashboard/certs', emoji: '📚', label: '자격증', desc: '진행 · 예정 · 취득' },
-      { href: '/dashboard/denken', emoji: '⚡', label: '電験三種' },
-      { href: '/dashboard/textbook', emoji: '📘', label: 'N제 교재' },
-      { href: '/dashboard/jlpt-n4', emoji: '🇯🇵', label: 'JLPT' },
+      { href: '/dashboard/training', emoji: '🥋', label: '오늘의 수련', desc: '몸풀기 · 본수련 · 도전, 1시간' },
+      { href: '/dashboard/certs', emoji: '📚', label: '자격증', desc: '진행 · 예정 · 취득',
+        sub: [
+          { href: '/dashboard/denken', label: '電験三種' },
+          { href: '/dashboard/textbook', label: '電験三種 N제 교재' },
+          { href: '/dashboard/jlpt-n4', label: 'JLPT' },
+        ] },
       { href: '/flashcard', emoji: '🗂', label: '플래시카드' },
     ],
   },
@@ -76,6 +78,15 @@ function ZoneCard({ z }: { z: Zone }) {
               </span>
               <span className="text-gray-700 group-hover:text-gray-400 text-sm">→</span>
             </Link>
+            {it.sub && (
+              <ul className="ml-5 border-l border-gray-800 pl-4">
+                {it.sub.map(s => (
+                  <li key={s.href}>
+                    <Link href={s.href} className="block rounded-lg px-3 py-2 text-sm text-gray-400 hover:bg-gray-800 hover:text-white transition">{s.label}</Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </li>
         ))}
       </ul>
@@ -93,9 +104,6 @@ export default function Home() {
           <h1 className="text-4xl font-bold mb-1">⚡ 나의 전기공학 도장</h1>
           <p className="text-gray-500">중앙사령탑 — 일 · 해자 · 시험 · 생활</p>
         </div>
-
-        {/* 오늘 — 기록함 · 다가오는 마감 · 안 끝난 지시 */}
-        <TodayBoard />
 
         {/* 서가 — 클로드와 정리한 PDF 노트 */}
         <ShelfBlock />

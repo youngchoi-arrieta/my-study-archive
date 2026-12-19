@@ -123,7 +123,7 @@ export default function TrainingPage() {
         <nav className="mb-6 flex items-center justify-between text-sm text-gray-400">
           {session
             ? <button onClick={() => { setOpenId(null); go(0) }} className="hover:text-white">← 수련 첫 화면</button>
-            : <Link href="/dashboard" className="hover:text-white">← 대시보드</Link>}
+            : <Link href="/" className="hover:text-white">← 홈</Link>}
           <Link href="/dashboard/suryeonjang" className="hover:text-white">수련장 자료</Link>
         </nav>
 
