@@ -15,20 +15,28 @@ async function draw(url: string, s: Source, canvas: HTMLCanvasElement, alive: ()
     new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString()
   const doc = await pdfjs.getDocument({ url }).promise
   try {
-    const page = await doc.getPage(s.page)
-    const [x0, y0, x1, y1] = s.box
-    const base = page.getViewport({ scale: 1 })
-    const scale = 1600 / (base.width * (x1 - x0))      // 태블릿에서 확대해도 또렷하게
-    const vp = page.getViewport({ scale, offsetX: -x0 * base.width * scale, offsetY: -y0 * base.height * scale })
-    const tmp = document.createElement('canvas')
-    tmp.width = 1600
-    tmp.height = Math.round(base.height * (y1 - y0) * scale)
-    const ctx = tmp.getContext('2d')!
-    await page.render({ canvasContext: ctx, viewport: vp, background: 'white' }).promise
-    if (!alive()) return
-    canvas.width = tmp.width
-    canvas.height = tmp.height
-    canvas.getContext('2d')!.drawImage(tmp, 0, 0)
+    const cuts = [{ page: s.page, box: s.box }, ...(s.more ?? [])]
+    // 여러 조각이면 같은 배율, 같은 왼쪽 줄에 맞춰 이어 붙인다
+    const left = Math.min(...cuts.map(c => c.box[0]))
+    const wide = Math.max(...cuts.map(c => c.box[2])) - left
+    const drawn: HTMLCanvasElement[] = []
+    for (const c of cuts) {
+      const page = await doc.getPage(c.page)
+      const base = page.getViewport({ scale: 1 })
+      const scale = 1600 / (base.width * wide)         // 태블릿에서 확대해도 또렷하게
+      const vp = page.getViewport({ scale, offsetX: -left * base.width * scale, offsetY: -c.box[1] * base.height * scale })
+      const tmp = document.createElement('canvas')
+      tmp.width = 1600
+      tmp.height = Math.round(base.height * (c.box[3] - c.box[1]) * scale)
+      await page.render({ canvasContext: tmp.getContext('2d')!, viewport: vp, background: 'white' }).promise
+      if (!alive()) return
+      drawn.push(tmp)
+    }
+    canvas.width = 1600
+    canvas.height = drawn.reduce((h, d) => h + d.height, 0)
+    const ctx = canvas.getContext('2d')!
+    let y = 0
+    for (const d of drawn) { ctx.drawImage(d, 0, y); y += d.height }
   } finally {
     doc.destroy()
   }
@@ -95,7 +103,7 @@ export default function SourceCrop({ source, label }: { source: Source; label: s
       )}
       {url && state === 'ready' && (
         <a href={`${url}#page=${source.page}`} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs text-gray-400 hover:text-gray-200">
-          PDF 전체 열기 ({source.page}쪽)
+          PDF 전체 열기 ({[source.page, ...(source.more ?? []).map(m => m.page)].join('·')}쪽)
         </a>
       )}
     </div>

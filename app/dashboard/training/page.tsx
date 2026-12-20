@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { CARDS, Slot, cardById } from '@/lib/training/cards'
 import { Item, Mark, MarkRow, latestMarks, planSession } from '@/lib/training/plan'
 import { NeedsSql, Session, Solution, finishSession, loadAll, saveMark, startSession } from '@/lib/training/store'
+import CurriculumMap from './_components/CurriculumMap'
 import ProblemCard from './_components/ProblemCard'
 import { signOf } from './_components/MarkButtons'
 
@@ -13,6 +14,7 @@ import { signOf } from './_components/MarkButtons'
 // -------------------------------------------------------------------
 // 몸풀기(電験3種 3문제) → 본수련(1·2種 2차 1문제) → 도전(기술고시 소문항)
 // 시간은 안내일 뿐 재지 않는다. 다음 몫은 ○△× 만 보고 고른다 (lib/training/plan.ts)
+// 지도에서 직접 고른 수련도 같은 회차로 남는다 (lib/training/map.ts)
 
 const SLOT: Record<Slot, { name: string; time: string }> = {
   warm: { name: '몸풀기', time: '약 10분' },
@@ -45,7 +47,7 @@ export default function TrainingPage() {
   const last = useMemo(() => latestMarks(marks), [marks])
   const next = useMemo(() => planSession(CARDS, marks), [marks])
   const session = sessions.find(s => s.id === openId) ?? null
-  const unfinished = sessions.find(s => !s.finished_at) ?? null
+  const [unfinished, ...others] = sessions.filter(s => !s.finished_at)   // 최근 것부터
   const markIn = useCallback((sid: string, card: string, part: string) =>
     marks.find(m => m.session_id === sid && m.card_id === card && m.part_id === part)?.mark, [marks])
   const isDone = (s: Session, i: Item) => partsOf(i).every(p => markIn(s.id, i.card, p))
@@ -56,8 +58,8 @@ export default function TrainingPage() {
     try { await job() } catch (e) { setErr(e instanceof Error ? e.message : String(e)) }
     setBusy(false)
   }
-  const begin = () => guard(async () => {
-    const s = await startSession(next)
+  const begin = (items: Item[]) => guard(async () => {
+    const s = await startSession(items)
     setSessions(prev => [s, ...prev]); setOpenId(s.id); go(0)
   })
   const resume = (s: Session) => {
@@ -76,14 +78,15 @@ export default function TrainingPage() {
     setMarks(prev => [...prev.filter(x => !(x.session_id === row.session_id && x.card_id === card && x.part_id === part)), row])
   }
 
-  // ── 오늘 몫 목록 (시작 화면·마침 화면 공용) ──
-  const list = (items: Item[], s: Session | null) => (
+  // ── 문제 목록 (시작 화면·마침 화면 공용). today 면 오늘 몫이라 빈 갈래도 보여 준다 ──
+  const list = (items: Item[], s: Session | null, today = false) => (
     <div className="space-y-5">
       {(['warm', 'main', 'challenge'] as Slot[]).map(slot => {
         const rows = items.map((it, i) => ({ it, i })).filter(r => r.it.slot === slot)
+        if (!rows.length && !today) return null
         return (
           <section key={slot}>
-            <h2 className="mb-2 text-sm font-semibold text-gray-200">{SLOT[slot].name} <span className="ml-1 font-normal text-gray-400">{SLOT[slot].time}</span></h2>
+            <h2 className="mb-2 text-sm font-semibold text-gray-200">{SLOT[slot].name}{today && <span className="ml-2 font-normal text-gray-400">{SLOT[slot].time}</span>}</h2>
             {rows.length === 0 && <p className="text-sm text-gray-500">준비된 문제를 다 풀었어요.</p>}
             <ul className="divide-y divide-gray-800 rounded-xl border border-gray-800">
               {rows.map(({ it, i }) => {
@@ -147,10 +150,31 @@ export default function TrainingPage() {
               </>
             ) : next.length > 0 ? (
               <>
-                {list(next, null)}
-                <button onClick={begin} disabled={busy} className={primary}>수련 시작</button>
+                {list(next, null, true)}
+                <button onClick={() => begin(next)} disabled={busy} className={primary}>수련 시작</button>
               </>
             ) : <p className="text-sm text-gray-400">준비된 문제를 모두 ○ 로 마쳤어요.</p>}
+
+            {others.length > 0 && (
+              <section>
+                <h2 className="mb-2 text-sm font-semibold text-gray-200">하다 만 다른 수련</h2>
+                <ul className="space-y-1 text-sm">
+                  {others.map(s => (
+                    <li key={s.id}>
+                      <button onClick={() => resume(s)} className="flex w-full items-center justify-between gap-4 rounded-lg px-3 py-2 text-left hover:bg-gray-900">
+                        <span className="min-w-0">
+                          <span className="block">{day(s.started_at)}</span>
+                          <span className="block truncate text-xs text-gray-400">{s.items.map(i => cardById(i.card)?.title).filter(Boolean).join(', ')}</span>
+                        </span>
+                        <span className="shrink-0 text-blue-300">이어서 하기</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            <CurriculumMap last={last} busy={busy} onStart={begin} />
 
             {sessions.some(s => s.finished_at) && (
               <section>
@@ -172,15 +196,19 @@ export default function TrainingPage() {
 
         {state === 'ready' && session && (
           <>
-            <ol className="mb-6 flex gap-1.5" aria-label="수련 순서">
+            <ol className="mb-6 flex flex-wrap gap-1.5" aria-label="수련 순서">
               {session.items.map((it, i) => (
-                <li key={i} className="flex-1">
+                <li key={i} className="min-w-14 flex-1">
                   <button onClick={() => go(i)} aria-current={step === i ? 'step' : undefined}
                     className={`w-full border-t-2 pt-1.5 text-left text-xs ${step === i ? 'border-blue-400 text-white' : isDone(session, it) ? 'border-emerald-700 text-gray-400' : 'border-gray-700 text-gray-400'}`}>
                     {SLOT[it.slot].name}
                   </button>
                 </li>
               ))}
+              <li>
+                <button onClick={() => go(DONE)} aria-current={step === DONE ? 'step' : undefined}
+                  className={`border-t-2 px-1 pt-1.5 text-xs ${step === DONE ? 'border-blue-400 text-white' : 'border-gray-700 text-gray-400'}`}>마침</button>
+              </li>
             </ol>
 
             {item && card && (

@@ -8,6 +8,9 @@
 //  check: official = 공식 해답과 대조함 / claude = Claude 풀이, 공식 해답 아님
 // ═══════════════════════════════════════════════════════════════
 
+import { svg, t } from './figure'
+import { MAP_CARDS } from './cards-map'
+
 export type Slot = 'warm' | 'main' | 'challenge'
 
 export interface Source {
@@ -15,6 +18,7 @@ export interface Source {
   file: string                              // exam_files.name
   page: number                              // PDF 쪽 (1부터)
   box: [number, number, number, number]     // 왼쪽·위·오른쪽·아래, CropBox(뷰어에 보이는 쪽) 크기를 1로 본 비율
+  more?: { page: number; box: [number, number, number, number] }[]   // 다음 쪽으로 이어지는 문제 — 아래에 붙여 그린다
   folder: string                            // 수련장 폴더 안 위치 (파일을 직접 올릴 때 안내용)
 }
 export interface Term { ja: string; yomi: string; ko: string }
@@ -43,11 +47,6 @@ export interface Card {
   explain?: string
   parts?: Part[]
 }
-
-const svg = (w: number, h: number, body: string) =>
-  `<svg viewBox="0 0 ${w} ${h}" width="100%" style="max-width:${w}px;display:block;margin:12px auto" fill="none" stroke="currentColor" font-size="12">${body}</svg>`
-const t = (x: number, y: number, s: string, anchor = 'middle', color = 'currentColor') =>
-  `<text x="${x}" y="${y}" text-anchor="${anchor}" fill="${color}" stroke="none">${s}</text>`
 
 // ── 해설 그림 ──────────────────────────────────────────────────
 const FIG_PF = svg(420, 170, `
@@ -279,6 +278,9 @@ $$\\lambda=\\frac{868.075}{71.932}\\approx12.07$$
       },
     ],
   },
+
+  // ── 커리큘럼 지도와 함께 넣은 카드 ─────────────────────────────
+  ...MAP_CARDS,
 ]
 
 export const cardById = (id: string) => CARDS.find(c => c.id === id) ?? null
