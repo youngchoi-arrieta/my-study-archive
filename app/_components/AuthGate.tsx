@@ -14,8 +14,8 @@ import QuickCapture from './QuickCapture'
 
 const PUBLIC_PATHS = ['/login']
 // 오프라인에서도 열려야 하는 화면 — 로그인 확인(네트워크)을 기다리지 않는다.
-// 서버 데이터를 안 쓰고 기기 안 저장소만 쓰는 화면만 넣을 것. (/studio: lib/studio-db.ts)
-const OFFLINE_PATHS = ['/studio']
+// 서버 데이터를 안 쓰고 기기 안 저장소만 쓰는 화면만 넣을 것. (/studio: lib/studio-db.ts, /familia/rumbo: lib/rumbo-store.ts)
+const OFFLINE_PATHS = ['/studio', '/familia/rumbo']
 
 export default function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()

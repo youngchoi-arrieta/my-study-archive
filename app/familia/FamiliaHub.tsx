@@ -23,6 +23,13 @@ export default function FamiliaHub() {
       sub: lang === 'en' ? 'Daily log · budget · roadmap' : 'Registro · presupuesto · plan',
       accent: 'var(--finance)',
     },
+    {
+      href: '/familia/rumbo',
+      emoji: '🧭',
+      title: 'Rumbo',
+      sub: lang === 'en' ? 'Our plan · Korean and Spanish' : 'Nuestro plan · coreano y español',
+      accent: 'var(--couple)',
+    },
   ]
 
   return (
