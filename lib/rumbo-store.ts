@@ -14,7 +14,9 @@ export interface Step { id: string; text: Bi; gate: Bi }          // gate: 다�
 export interface Track { id: string; title: Bi; steps: Step[]; parked: boolean }   // parked: 열어만 두는 길
 export interface Check { id: string; q: Bi; tag: Tag; who: Bi; due: string; source: string }
 export interface Base { id: string; name: Bi; state: Bi }
-export interface Money { savings: number | null; monthly: number | null }          // 만원
+export interface Invest { id: string; name: Bi; amount: number | null; year: number | null; month: number | null }   // 한 번에 나가는 큰돈
+// 만원. fixed = 고정지출(한 달), living = 나머지 생활비(한 달), target = 월급 없이 버티려는 개월 수
+export interface Money { savings: number | null; fixed: number | null; living: number | null; target: number | null; invests: Invest[] }
 
 export interface Rumbo {
   title: Bi
@@ -33,7 +35,7 @@ export const newId = () => Math.random().toString(36).slice(2, 10)
 export const bi = (ko = '', es = ''): Bi => ({ ko, es })
 export const EMPTY: Rumbo = {
   title: bi(), moments: [], tracks: [], bases: [], checks: [],
-  money: { savings: null, monthly: null }, updatedAt: null,
+  money: { savings: null, fixed: null, living: null, target: null, invests: [] }, updatedAt: null,
 }
 
 // ── 읽어 들인 값 다듬기 (파일이 이상해도 화면이 깨지지 않게) ─────────
@@ -44,21 +46,20 @@ const arr = (v: unknown) => (Array.isArray(v) ? v.map(obj) : [])
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null)
 const toBi = (v: unknown): Bi => bi(str(obj(v).ko), str(obj(v).es))
 const oneOf = <T extends string>(v: unknown, all: readonly T[], d: T): T => (all.includes(v as T) ? v as T : d)
+const toMonth = (v: unknown) => { const m = num(v); return m && m >= 1 && m <= 12 ? Math.floor(m) : null }
 const PARTS: readonly Part[] = ['', 'early', 'mid', 'late', 'about']
 export const TAGS: readonly Tag[] = ['ok', 'likely', 'assumed', 'unknown']
 
 function normalize(raw: unknown): Rumbo {
   const r = obj(raw)
+  const money = obj(r.money)
   // id는 화면에서 key로 쓰므로 겹치지 않게 항상 새로 붙인다
   return {
     title: toBi(r.title),
-    moments: arr(r.moments).map(m => {
-      const month = num(m.month)
-      return {
-        id: newId(), year: num(m.year), month: month && month >= 1 && month <= 12 ? Math.floor(month) : null,
-        part: oneOf(m.part, PARTS, ''), what: toBi(m.what), talk: m.talk === true,
-      }
-    }),
+    moments: arr(r.moments).map(m => ({
+      id: newId(), year: num(m.year), month: toMonth(m.month),
+      part: oneOf(m.part, PARTS, ''), what: toBi(m.what), talk: m.talk === true,
+    })),
     tracks: arr(r.tracks).map(t => ({
       id: newId(), title: toBi(t.title), parked: t.parked === true,
       steps: arr(t.steps).map(s => ({ id: newId(), text: toBi(s.text), gate: toBi(s.gate) })),
@@ -67,7 +68,12 @@ function normalize(raw: unknown): Rumbo {
     checks: arr(r.checks).map(c => ({
       id: newId(), q: toBi(c.q), tag: oneOf(c.tag, TAGS, 'unknown'), who: toBi(c.who), due: str(c.due), source: str(c.source),
     })),
-    money: { savings: num(obj(r.money).savings), monthly: num(obj(r.money).monthly) },
+    money: {
+      savings: num(money.savings), fixed: num(money.fixed),
+      living: num(money.living) ?? num(money.monthly),   // monthly: 첫 버전의 「한 달 지출」
+      target: num(money.target),
+      invests: arr(money.invests).map(i => ({ id: newId(), name: toBi(i.name), amount: num(i.amount), year: num(i.year), month: toMonth(i.month) })),
+    },
     updatedAt: str(r.updatedAt) || null,
   }
 }

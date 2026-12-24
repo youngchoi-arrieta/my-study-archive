@@ -6,6 +6,8 @@ import {
   bi, clearRumbo, fromFile, getRumbo, getServerRumbo, newId, PART_LABEL, setRumbo, subscribe, TAGS, toFile, when,
   type Bi, type Part, type Rumbo, type Tag,
 } from '@/lib/rumbo-store'
+import { monthsAhead } from '@/lib/rumbo-runway'
+import Runway from './Runway'
 
 // Rumbo — /familia/rumbo
 // -------------------------------------------------------------------
@@ -63,6 +65,8 @@ const drop = <X extends { id: string }>(l: X[], id: string) => l.filter(x => x.i
 const lift = <X,>(l: X[], i: number) => { const n = [...l]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; return n }
 
 const card = 'bg-gray-900 border border-gray-800 rounded-2xl p-4'
+const INVEST_PRESETS = [bi('항공권', 'pasajes'), bi('학비', 'matrícula del curso'), bi('기타', 'otro')]
+const nextMonth = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + 1); return { year: d.getFullYear(), month: d.getMonth() + 1 } }
 const safeUrl = (s: string) => /^https?:\/\//i.test(s)
 const parseNum = (s: string) => { const d = s.replace(/[^\d]/g, ''); return d ? Number(d) : null }
 
@@ -98,8 +102,7 @@ export default function RumboPage() {
   }
 
   const empty = !r.title.ko && !r.title.es && !r.moments.length && !r.tracks.length && !r.bases.length && !r.checks.length
-  const { savings, monthly } = r.money
-  const months = savings !== null && monthly ? Math.floor(savings / monthly) : null
+    && !r.money.invests.length && [r.money.savings, r.money.fixed, r.money.living, r.money.target].every(v => v === null)
 
   return (
     <main className="min-h-screen bg-gray-950 text-white px-4 py-5 md:p-8">
@@ -236,8 +239,13 @@ export default function RumboPage() {
         {!(empty && !edit) && (
           <details className={card}>
             <summary className="cursor-pointer min-h-11 flex items-center"><T v={bi('가진 것 ▾', 'Lo que tenemos')} className="font-bold" /></summary>
-            <div className="grid grid-cols-2 gap-3 mt-3">
-              {([['savings', bi('모아 둔 돈 (만원)', 'Ahorros (×10.000 KRW)')], ['monthly', bi('한 달 지출 (만원)', 'Gastos al mes (×10.000 KRW)')]] as const).map(([k, label]) => (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3">
+              {([
+                ['savings', bi('지금 잔고 (만원)', 'Ahorros (×10.000 KRW)')],
+                ['target', bi('버틸 목표 (개월)', 'Meta (meses)')],
+                ['fixed', bi('한 달 고정지출 (만원)', 'Gastos fijos al mes (×10.000 KRW)')],
+                ['living', bi('한 달 나머지 생활비 (만원)', 'Resto de gastos al mes (×10.000 KRW)')],
+              ] as const).map(([k, label]) => (
                 <label key={k} className="flex flex-col justify-between gap-1.5">
                   <T v={label} />
                   <input className={inputCls} inputMode="numeric" autoComplete="off" value={r.money[k]?.toLocaleString('ko-KR') ?? ''}
@@ -245,10 +253,41 @@ export default function RumboPage() {
                 </label>
               ))}
             </div>
-            <div className="mt-4">
-              <T v={bi('월급 없이 버틸 기간', 'Meses que podemos vivir sin sueldo')} />
-              <p className="text-2xl font-bold mt-1" aria-live="polite">{months === null ? '—' : `${months}개월 · ${months} ${months === 1 ? 'mes' : 'meses'}`}</p>
+            <div className="mt-5">
+              <T v={bi('투자금: 한 번에 나갈 큰돈', 'Inversión: pagos grandes de una vez')} />
+              <ul className="mt-2 space-y-3">
+                {r.money.invests.map(v => {
+                  const up = (p: Partial<typeof v>) => save({ money: { ...r.money, invests: patch(r.money.invests, v.id, p) } })
+                  const paid = monthsAhead(v.year, v.month) < 0
+                  return (
+                    <li key={v.id} className="border-t border-gray-800 pt-3 space-y-2">
+                      {edit ? <E v={v.name} on={name => up({ name })} label="이름" />
+                        : <div className="flex justify-between gap-3"><T v={v.name} />{paid && <T v={bi('이미 나감', 'ya pagado')} />}</div>}
+                      <div className="grid grid-cols-3 gap-2">
+                        <input className={inputCls} inputMode="numeric" autoComplete="off" placeholder="만원" aria-label="금액 (만원) · monto (×10.000 KRW)"
+                          value={v.amount?.toLocaleString('ko-KR') ?? ''} onChange={e => up({ amount: parseNum(e.target.value) })} />
+                        <input className={inputCls} inputMode="numeric" maxLength={4} placeholder="년 · año" aria-label="나가는 해 · año"
+                          value={v.year ?? ''} onChange={e => up({ year: parseNum(e.target.value) })} />
+                        <select className={inputCls} aria-label="나가는 달 · mes" value={v.month ?? ''} onChange={e => up({ month: e.target.value ? Number(e.target.value) : null })}>
+                          <option value="">월 · mes</option>
+                          {Array.from({ length: 12 }, (_, k) => <option key={k} value={k + 1}>{k + 1}</option>)}
+                        </select>
+                      </div>
+                      {edit && <Tools del={() => save({ money: { ...r.money, invests: drop(r.money.invests, v.id) } })} />}
+                    </li>
+                  )
+                })}
+              </ul>
+              <div className="flex flex-wrap gap-2 mt-3">
+                {INVEST_PRESETS.map(name => (
+                  <button key={name.ko} className={ghost}
+                    onClick={() => save({ money: { ...r.money, invests: [...r.money.invests, { id: newId(), name, amount: null, ...nextMonth() }] } })}>
+                    + {name.ko} · {name.es}
+                  </button>
+                ))}
+              </div>
             </div>
+            <Runway money={r.money} />
             <ul className="mt-4 space-y-3">
               {r.bases.map(b => (
                 <li key={b.id} className="border-t border-gray-800 pt-3">
